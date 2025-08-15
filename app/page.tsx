@@ -201,224 +201,9 @@ export default function BoxingGloveCustomizer() {
   }, [])
 
   return (
-    <div className="flex flex-col lg:flex-row h-screen bg-background">
-      <div className="w-full lg:w-[30%] border-b lg:border-b-0 lg:border-r border-border bg-card overflow-y-auto">
-        <div className="p-3 lg:p-4 border-b border-border">
-          <h1 className="text-lg lg:text-xl font-bold text-center">Boxing Glove Customizer</h1>
-          <p className="text-xs lg:text-sm text-muted-foreground text-center mt-1">Spartacus Boxing</p>
-        </div>
-
-        <div className="p-2 lg:p-3">
-          <Tabs defaultValue="leather" className="w-full">
-            <TabsList className="grid w-full grid-cols-5 mb-3 lg:mb-4 gap-1">
-              <TabsTrigger value="leather" className="p-1.5 lg:p-2 text-xs">
-                <Palette className="w-3 h-3" />
-              </TabsTrigger>
-              <TabsTrigger value="laces" className="p-1.5 lg:p-2 text-xs">
-                <Layers className="w-3 h-3" />
-              </TabsTrigger>
-              <TabsTrigger value="logo" className="p-1.5 lg:p-2 text-xs">
-                <ImageIcon className="w-3 h-3" />
-              </TabsTrigger>
-              <TabsTrigger value="lighting" className="p-1.5 lg:p-2 text-xs">
-                <Lightbulb className="w-3 h-3" />
-              </TabsTrigger>
-              <TabsTrigger value="upload" className="p-1.5 lg:p-2 text-xs">
-                <Upload className="w-3 h-3" />
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="leather" className="space-y-2 lg:space-y-3">
-              <Card className="p-2 lg:p-3">
-                <h3 className="font-semibold mb-3 text-sm">Leather Color</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
-                  {leatherColors.map((leather) => (
-                    <Button
-                      key={leather.color}
-                      variant={customization.leatherColor === leather.color ? "default" : "outline"}
-                      className="h-8 p-1 text-xs"
-                      style={{
-                        backgroundColor: customization.leatherColor === leather.color ? leather.color : "transparent",
-                        borderColor: leather.color,
-                        color: customization.leatherColor === leather.color ? "white" : "inherit",
-                      }}
-                                             onClick={() => handleLeatherColorChange(leather.color)}
-                    >
-                      {leather.name}
-                    </Button>
-                  ))}
-                </div>
-                <div>
-                  <Label className="text-xs">Custom Color</Label>
-                  <Input
-                    type="color"
-                    value={customization.leatherColor}
-                                         onChange={(e) => handleLeatherColorChange(e.target.value)}
-                    className="mt-1 h-8"
-                  />
-                </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="laces" className="space-y-2 lg:space-y-3">
-              <Card className="p-2 lg:p-3">
-                <h3 className="font-semibold mb-3 text-sm">Lace Color</h3>
-                <div className="grid grid-cols-2 gap-2 mb-3">
-                  {laceColors.map((lace) => (
-                    <Button
-                      key={lace.color}
-                      variant={customization.laceColor === lace.color ? "default" : "outline"}
-                      className="h-8 p-1 text-xs"
-                      style={{
-                        backgroundColor: customization.laceColor === lace.color ? lace.color : "transparent",
-                        borderColor: lace.color,
-                        color:
-                          customization.laceColor === lace.color
-                            ? lace.color === "#000000"
-                              ? "white"
-                              : "black"
-                            : "inherit",
-                      }}
-                                             onClick={() => handleLaceColorChange(lace.color)}
-                    >
-                      {lace.name}
-                    </Button>
-                  ))}
-                </div>
-                <div>
-                  <Label className="text-xs">Custom Color</Label>
-                  <Input
-                    type="color"
-                    value={customization.laceColor}
-                                         onChange={(e) => handleLaceColorChange(e.target.value)}
-                    className="mt-1 h-8"
-                  />
-                </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="logo" className="space-y-2 lg:space-y-3">
-              <Card className="p-2 lg:p-3">
-                <h3 className="font-semibold mb-3 text-sm">Logo & Branding</h3>
-                <div className="space-y-3">
-                  <div>
-                    <Label className="text-xs">Logo Text</Label>
-                    <Input
-                      value={customization.logoText}
-                                             onChange={(e) => handleLogoTextChange(e.target.value)}
-                      className="mt-1 h-8 text-xs"
-                      placeholder="Enter logo text"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Logo Color</Label>
-                    <Input
-                      type="color"
-                      value={customization.logoColor}
-                                             onChange={(e) => handleLogoColorChange(e.target.value)}
-                      className="mt-1 h-8"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Logo Size: {customization.logoScale.toFixed(1)}</Label>
-                    <Slider
-                      value={[customization.logoScale]}
-                                             onValueChange={([value]) => handleLogoScaleChange(value)}
-                      max={2}
-                      min={0.5}
-                      step={0.1}
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="lighting" className="space-y-2 lg:space-y-3">
-              <Card className="p-2 lg:p-3">
-                <h3 className="font-semibold mb-3 text-sm">Lighting & Environment</h3>
-                <div className="space-y-3">
-                  <div>
-                    <Label className="text-xs">Light Intensity: {lightIntensity[0].toFixed(1)}</Label>
-                    <Slider
-                      value={lightIntensity}
-                      onValueChange={setLightIntensity}
-                      max={3}
-                      min={0.1}
-                      step={0.1}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Environment</Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1 mt-1">
-                      {environments.map((env) => (
-                        <Button
-                          key={env.value}
-                          variant={environment === env.value ? "default" : "outline"}
-                          onClick={() => setEnvironment(env.value)}
-                          className="justify-start h-7 text-xs"
-                        >
-                          {env.name}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="upload" className="space-y-2 lg:space-y-3">
-              <Card className="p-2 lg:p-3">
-                <h3 className="font-semibold mb-3 text-sm">Upload Model</h3>
-                <div className="space-y-3">
-                  <Button onClick={() => fileInputRef.current?.click()} className="w-full h-8 text-xs">
-                    <Upload className="w-3 h-3 mr-1" />
-                    Upload Glove Model
-                  </Button>
-                  <Input
-                    type="file"
-                    accept=".glb,.gltf"
-                    onChange={handleFileUpload}
-                    ref={fileInputRef}
-                    className="hidden"
-                  />
-                  <div className="text-xs text-muted-foreground">Supported: .glb, .gltf</div>
-                </div>
-              </Card>
-
-              {meshes.length > 0 && (
-                <Card className="p-2 lg:p-3">
-                  <h3 className="font-semibold mb-3 text-sm">Model Parts</h3>
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
-                                       {meshes.map((mesh, index) => (
-                     <div
-                       key={index}
-                       className="border rounded p-2 text-xs border-border"
-                     >
-                        <div className="flex items-center justify-between">
-                          <span className="font-medium">{mesh.name}</span>
-                          <div className={`w-2 h-2 rounded-full ${mesh.visible ? "bg-green-500" : "bg-red-500"}`} />
-                        </div>
-                        <div className="text-muted-foreground mt-1">{mesh.vertices.toLocaleString()} vertices</div>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-            </TabsContent>
-          </Tabs>
-
-          <div className="mt-3 lg:mt-4 space-y-2">
-            <Button className="w-full h-8 text-xs bg-primary">Add to Cart - $299</Button>
-            <Button variant="outline" className="w-full h-7 text-xs bg-transparent">
-              Save Configuration
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <div className="w-full lg:w-[70%] relative h-[60vh] lg:h-full">
+    <div className="flex flex-col xl:flex-row h-screen bg-background">
+      {/* 3D Model Section - Top on mobile/tablet, right on desktop */}
+      <div className="w-full xl:w-[70%] relative h-[40vh] md:h-[50vh] xl:h-full order-1 xl:order-2 overflow-hidden">
         <Canvas
           camera={{
             position: [3, 2, 4],
@@ -426,7 +211,7 @@ export default function BoxingGloveCustomizer() {
             near: 0.1,
             far: 1000,
           }}
-          className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800"
+          className="bg-muted/50"
           onCreated={({ camera, size }) => {
             camera.aspect = size.width / size.height
             camera.updateProjectionMatrix()
@@ -445,42 +230,364 @@ export default function BoxingGloveCustomizer() {
           <directionalLight position={[-10, -10, -5]} intensity={lightIntensity[0] * 0.3} />
           <Environment preset={environment as any} />
 
-                     <Suspense fallback={null}>
-             <Model
-               url={modelUrl}
-               customization={customization}
-               onMeshesLoaded={handleMeshesLoaded}
-             />
-           </Suspense>
-
-                      <OrbitControls
-              enablePan={true}
-              enableZoom={true}
-              enableRotate={true}
-              minDistance={1}
-              maxDistance={10}
-              target={[0, 0, 0]}
-              enableDamping={true}
-              dampingFactor={0.05}
-              enableKeys={false}
+          <Suspense fallback={null}>
+            <Model
+              url={modelUrl}
+              customization={customization}
+              onMeshesLoaded={handleMeshesLoaded}
             />
-            <Preload all />
-          </Canvas>
+          </Suspense>
 
-                 <div className="absolute top-2 right-2 lg:top-4 lg:right-4 bg-card/90 backdrop-blur-sm rounded-lg p-2 lg:p-3 text-xs lg:text-sm border">
-           <div className="text-muted-foreground">Boxing Glove Customizer</div>
-           <div className="font-medium">{customization.logoText}</div>
-           {meshes.length > 0 && <div className="text-muted-foreground mt-1 text-xs">{meshes.length} components</div>}
-         </div>
+          <OrbitControls
+            enablePan={true}
+            enableZoom={true}
+            enableRotate={true}
+            minDistance={1}
+            maxDistance={10}
+            target={[0, 0, 0]}
+            enableDamping={true}
+            dampingFactor={0.05}
+            enableKeys={false}
+          />
+          <Preload all />
+        </Canvas>
 
-                 <div className="absolute bottom-2 left-2 lg:bottom-4 lg:left-4 bg-card/90 backdrop-blur-sm rounded-lg p-2 lg:p-3 text-xs border">
-           <div className="font-medium mb-1">Controls:</div>
-           <div className="text-muted-foreground space-y-1">
-             <div>• Drag to rotate</div>
-             <div>• Scroll to zoom</div>
-           </div>
-         </div>
+        {/* Info Panel - Top Right */}
+        <div className="absolute top-3 right-3 md:top-4 md:right-4 xl:top-6 xl:right-6 bg-card/95 backdrop-blur-sm rounded-lg p-3 md:p-4 text-sm md:text-base border shadow-md">
+          <div className="text-muted-foreground font-medium">Boxing Glove Customizer</div>
+          <div className="font-bold text-foreground text-lg md:text-xl">{customization.logoText}</div>
+          {meshes.length > 0 && (
+            <div className="text-muted-foreground mt-2 text-xs md:text-sm flex items-center gap-2">
+              <div className="w-2 h-2 bg-primary rounded-full"></div>
+              {meshes.length} components loaded
+            </div>
+          )}
+        </div>
+
+        {/* Controls Panel - Bottom Left */}
+        <div className="absolute bottom-3 left-3 md:bottom-4 md:left-4 xl:bottom-6 xl:left-6 bg-card/95 backdrop-blur-sm rounded-lg p-3 md:p-4 text-sm border shadow-md">
+          <div className="font-bold mb-2 text-foreground">Controls:</div>
+          <div className="text-muted-foreground space-y-1 text-xs md:text-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-1.5 bg-primary rounded-full"></div>
+              Drag to rotate
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-1.5 bg-primary rounded-full"></div>
+              Scroll to zoom
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Customization Panel - Bottom on mobile/tablet, left on desktop */}
+      <div className="w-full xl:w-[30%] border-t xl:border-t-0 xl:border-r border-border bg-card overflow-y-auto order-2 xl:order-1">
+        <div className="sticky top-0 z-20 bg-card border-b border-border">
+          <div className="p-3 md:p-4 xl:p-5">
+            <div className="flex items-center justify-center gap-2 mb-1">
+              <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                <span className="text-primary-foreground font-bold text-xs md:text-sm">S</span>
+              </div>
+              <h1 className="text-lg md:text-xl xl:text-2xl font-bold text-center text-foreground">
+                Boxing Glove Customizer
+              </h1>
+            </div>
+            <p className="text-xs md:text-sm xl:text-base text-muted-foreground text-center font-medium">Spartacus Boxing</p>
+          </div>
+        </div>
+
+        <div className="p-3 md:p-4 xl:p-5 space-y-4">
+          <Tabs defaultValue="leather" className="w-full">
+            <TabsList className="flex w-full mb-6 xl:mb-8 gap-1 p-1 bg-muted rounded-lg overflow-hidden">
+              <TabsTrigger value="leather" className="flex-1 p-2 md:p-2.5 xl:p-3 text-xs rounded-md transition-all duration-200 hover:bg-muted-foreground/10 min-w-0">
+                <Palette className="w-3 h-3 md:w-4 md:h-4 xl:w-5 xl:h-5 flex-shrink-0" />
+              </TabsTrigger>
+              <TabsTrigger value="laces" className="flex-1 p-2 md:p-2.5 xl:p-3 text-xs rounded-md transition-all duration-200 hover:bg-muted-foreground/10 min-w-0">
+                <Layers className="w-3 h-3 md:w-4 md:h-4 xl:w-5 xl:h-5 flex-shrink-0" />
+              </TabsTrigger>
+              <TabsTrigger value="logo" className="flex-1 p-2 md:p-2.5 xl:p-3 text-xs rounded-md transition-all duration-200 hover:bg-muted-foreground/10 min-w-0">
+                <ImageIcon className="w-3 h-3 md:w-4 md:h-4 xl:w-5 xl:h-5 flex-shrink-0" />
+              </TabsTrigger>
+              <TabsTrigger value="lighting" className="flex-1 p-2 md:p-2.5 xl:p-3 text-xs rounded-md transition-all duration-200 hover:bg-muted-foreground/10 min-w-0">
+                <Lightbulb className="w-3 h-3 md:w-4 md:h-4 xl:w-5 xl:h-5 flex-shrink-0" />
+              </TabsTrigger>
+              <TabsTrigger value="upload" className="flex-1 p-2 md:p-2.5 xl:p-3 text-xs rounded-md transition-all duration-200 hover:bg-muted-foreground/10 min-w-0">
+                <Upload className="w-3 h-3 md:w-4 md:h-4 xl:w-5 xl:h-5 flex-shrink-0" />
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="leather" className="space-y-4">
+              <Card className="p-4 md:p-5 xl:p-6">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <Palette className="w-3 h-3 md:w-4 md:h-4 text-primary-foreground" />
+                  </div>
+                  <h3 className="font-bold text-base md:text-lg xl:text-xl text-center text-foreground">Leather Color</h3>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+                  {leatherColors.map((leather) => (
+                    <Button
+                      key={leather.color}
+                      variant={customization.leatherColor === leather.color ? "default" : "outline"}
+                      className="h-10 md:h-12 xl:h-14 p-2 text-xs md:text-sm font-semibold transition-all duration-200 hover:scale-105 active:scale-95 rounded-lg"
+                      style={{
+                        backgroundColor: customization.leatherColor === leather.color ? leather.color : "transparent",
+                        borderColor: leather.color,
+                        color: customization.leatherColor === leather.color ? "white" : leather.color,
+                      }}
+                      onClick={() => handleLeatherColorChange(leather.color)}
+                    >
+                      {leather.name}
+                    </Button>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Custom Color</Label>
+                  <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                    <Input
+                      type="color"
+                      value={customization.leatherColor}
+                      onChange={(e) => handleLeatherColorChange(e.target.value)}
+                      className="h-12 w-16 rounded-lg cursor-pointer hover:scale-105 transition-all duration-200"
+                    />
+                    <div className="flex-1">
+                      <div className="text-xs md:text-sm text-muted-foreground font-medium">
+                        Choose your perfect leather shade
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Click to open color picker
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="laces" className="space-y-4">
+              <Card className="p-4 md:p-5 xl:p-6">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <Layers className="w-3 h-3 md:w-4 md:h-4 text-primary-foreground" />
+                  </div>
+                  <h3 className="font-bold text-base md:text-lg xl:text-xl text-center text-foreground">Lace Color</h3>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  {laceColors.map((lace) => (
+                    <Button
+                      key={lace.color}
+                      variant={customization.laceColor === lace.color ? "default" : "outline"}
+                      className="h-10 md:h-12 xl:h-14 p-2 text-xs md:text-sm font-semibold transition-all duration-200 hover:scale-105 active:scale-95 rounded-lg"
+                      style={{
+                        backgroundColor: customization.laceColor === lace.color ? lace.color : "transparent",
+                        borderColor: lace.color,
+                        color:
+                          customization.laceColor === lace.color
+                            ? lace.color === "#000000"
+                              ? "white"
+                              : "black"
+                            : lace.color,
+                      }}
+                      onClick={() => handleLaceColorChange(lace.color)}
+                    >
+                      {lace.name}
+                    </Button>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Custom Color</Label>
+                  <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                    <Input
+                      type="color"
+                      value={customization.laceColor}
+                      onChange={(e) => handleLaceColorChange(e.target.value)}
+                      className="h-12 w-16 rounded-lg cursor-pointer hover:scale-105 transition-all duration-200"
+                    />
+                    <div className="flex-1">
+                      <div className="text-xs md:text-sm text-muted-foreground font-medium">
+                        Select your preferred lace color
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Click to open color picker
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="logo" className="space-y-4">
+              <Card className="p-4 md:p-5 xl:p-6">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <ImageIcon className="w-3 h-3 md:w-4 md:h-4 text-primary-foreground" />
+                  </div>
+                  <h3 className="font-bold text-base md:text-lg xl:text-xl text-center text-foreground">Logo & Branding</h3>
+                </div>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Logo Text</Label>
+                    <Input
+                      value={customization.logoText}
+                      onChange={(e) => handleLogoTextChange(e.target.value)}
+                      className="h-10 md:h-12 xl:h-14 text-xs md:text-sm xl:text-base rounded-lg px-3"
+                      placeholder="Enter your brand name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Logo Color</Label>
+                    <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                      <Input
+                        type="color"
+                        value={customization.logoColor}
+                        onChange={(e) => handleLogoColorChange(e.target.value)}
+                        className="h-12 w-16 rounded-lg cursor-pointer hover:scale-105 transition-all duration-200"
+                      />
+                      <div className="flex-1">
+                        <div className="text-xs md:text-sm text-muted-foreground font-medium">
+                          Choose your brand color
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Click to open color picker
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Logo Size: {customization.logoScale.toFixed(1)}</Label>
+                    <div className="p-3 bg-muted rounded-lg">
+                      <Slider
+                        value={[customization.logoScale]}
+                        onValueChange={([value]) => handleLogoScaleChange(value)}
+                        max={2}
+                        min={0.5}
+                        step={0.1}
+                        className="mt-2"
+                      />
+                      <div className="text-xs text-muted-foreground text-center mt-2">
+                        Adjust the size of your logo
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="lighting" className="space-y-4">
+              <Card className="p-4 md:p-5 xl:p-6">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <Lightbulb className="w-3 h-3 md:w-4 md:h-4 text-primary-foreground" />
+                  </div>
+                  <h3 className="font-bold text-base md:text-lg xl:text-xl text-center text-foreground">Lighting & Environment</h3>
+                </div>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Light Intensity: {lightIntensity[0].toFixed(1)}</Label>
+                    <div className="p-3 bg-muted rounded-lg">
+                      <Slider
+                        value={lightIntensity}
+                        onValueChange={setLightIntensity}
+                        max={3}
+                        min={0.1}
+                        step={0.1}
+                        className="mt-2"
+                      />
+                      <div className="text-xs text-muted-foreground text-center mt-2">
+                        Adjust the brightness of the scene
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs md:text-sm xl:text-base font-semibold text-foreground">Environment</Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {environments.map((env) => (
+                        <Button
+                          key={env.value}
+                          variant={environment === env.value ? "default" : "outline"}
+                          onClick={() => setEnvironment(env.value)}
+                          className="justify-start h-10 md:h-12 xl:h-14 text-xs md:text-sm xl:text-base font-semibold transition-all duration-200 hover:scale-105 active:scale-95 rounded-lg"
+                        >
+                          {env.name}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="upload" className="space-y-4">
+              <Card className="p-4 md:p-5 xl:p-6">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <Upload className="w-3 h-3 md:w-4 md:h-4 text-primary-foreground" />
+                  </div>
+                  <h3 className="font-bold text-base md:text-lg xl:text-xl text-center text-foreground">Upload Model</h3>
+                </div>
+                <div className="space-y-3">
+                  <Button 
+                    onClick={() => fileInputRef.current?.click()} 
+                    className="w-full h-12 md:h-14 xl:h-16 text-xs md:text-sm xl:text-base font-bold"
+                  >
+                    <Upload className="w-4 h-4 md:w-5 md:h-5 xl:w-6 xl:h-6 mr-2" />
+                    Upload Glove Model
+                  </Button>
+                  <Input
+                    type="file"
+                    accept=".glb,.gltf"
+                    onChange={handleFileUpload}
+                    ref={fileInputRef}
+                    className="hidden"
+                  />
+                  <div className="text-center p-3 bg-muted rounded-lg">
+                    <div className="text-xs md:text-sm text-muted-foreground font-medium mb-2">Supported formats:</div>
+                    <div className="flex justify-center gap-3">
+                      <span className="px-2 py-1 bg-background rounded-md text-xs font-semibold text-foreground">.glb</span>
+                      <span className="px-2 py-1 bg-background rounded-md text-xs font-semibold text-foreground">.gltf</span>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              {meshes.length > 0 && (
+                <Card className="p-4 md:p-5 xl:p-6">
+                  <div className="flex items-center justify-center gap-2 mb-3">
+                    <div className="w-6 h-6 md:w-8 md:h-8 bg-primary rounded-lg flex items-center justify-center">
+                      <Layers className="w-3 h-3 md:w-4 md:h-4 text-primary-foreground" />
+                    </div>
+                    <h3 className="font-bold text-base md:text-lg xl:text-xl text-center text-foreground">Model Parts</h3>
+                  </div>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {meshes.map((mesh, index) => (
+                      <div
+                        key={index}
+                        className="border rounded-lg p-3 text-xs border-border hover:border-primary/50 transition-all duration-200 bg-card hover:shadow-sm"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-bold text-xs md:text-sm xl:text-base text-foreground">{mesh.name}</span>
+                          <div className={`w-3 h-3 rounded-full ${mesh.visible ? "bg-primary" : "bg-destructive"}`} />
+                        </div>
+                        <div className="text-muted-foreground text-xs font-medium">{mesh.vertices.toLocaleString()} vertices</div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          <div className="mt-6 xl:mt-8 space-y-3">
+            <Button className="w-full h-12 md:h-14 xl:h-16 text-xs md:text-sm xl:text-base font-bold">
+              Add to Cart - $299
+            </Button>
+            <Button variant="outline" className="w-full h-10 md:h-12 xl:h-14 text-xs md:text-sm xl:text-base font-semibold">
+              Save Configuration
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      
     </div>
   )
 }
