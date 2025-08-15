@@ -4,9 +4,59 @@ import { GeistMono } from 'geist/font/mono'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
-  generator: 'v0.app',
+  title: 'Spartacus Boxing - Custom Glove Designer',
+  description: 'Design your perfect boxing gloves with our 3D customizer. Choose colors, materials, and branding for professional-grade boxing equipment.',
+  keywords: 'boxing gloves, custom gloves, 3D customizer, boxing equipment, sparring gloves, training gloves',
+  authors: [{ name: 'Spartacus Boxing' }],
+  creator: 'Spartacus Boxing',
+  publisher: 'Spartacus Boxing',
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  metadataBase: new URL('https://spartacus-boxing.com'),
+  openGraph: {
+    title: 'Spartacus Boxing - Custom Glove Designer',
+    description: 'Design your perfect boxing gloves with our 3D customizer. Professional-grade boxing equipment.',
+    url: 'https://spartacus-boxing.com',
+    siteName: 'Spartacus Boxing',
+    images: [
+      {
+        url: '/og-image.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'Spartacus Boxing Glove Customizer',
+      },
+    ],
+    locale: 'en_US',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Spartacus Boxing - Custom Glove Designer',
+    description: 'Design your perfect boxing gloves with our 3D customizer.',
+    images: ['/og-image.jpg'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico' },
+    ],
+    shortcut: '/favicon.ico',
+  },
+  manifest: '/site.webmanifest',
 }
 
 export default function RootLayout({
@@ -17,6 +67,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <meta name="theme-color" content="#dc2626" />
         <style>{`
 html {
   font-family: ${GeistSans.style.fontFamily};
