@@ -141,7 +141,7 @@ function Model({
 }
 
 export default function BoxingGloveCustomizer() {
-  const [modelUrl, setModelUrl] = useState("/assets/3d/duck.glb")
+  const [modelUrl, setModelUrl] = useState("/assets/3d/lead-series-lace-up-x1.5b8af14d.glb")
   const [meshes, setMeshes] = useState<MeshInfo[]>([])
   const [hoveredMesh, setHoveredMesh] = useState<string | null>(null)
   const [lightIntensity, setLightIntensity] = useState([1.2])
@@ -198,8 +198,8 @@ export default function BoxingGloveCustomizer() {
   ]
 
   return (
-    <div className="flex h-screen bg-background">
-      <div className="w-[30%] border-r border-border bg-card overflow-y-auto">
+    <div className="flex flex-col lg:flex-row h-screen bg-background">
+      <div className="w-full lg:w-[30%] border-b lg:border-b-0 lg:border-r border-border bg-card overflow-y-auto">
         <div className="p-4 border-b border-border">
           <h1 className="text-xl font-bold text-center">Boxing Glove Customizer</h1>
           <p className="text-sm text-muted-foreground text-center mt-1">Spartacus Boxing</p>
@@ -207,7 +207,7 @@ export default function BoxingGloveCustomizer() {
 
         <div className="p-3">
           <Tabs defaultValue="leather" className="w-full">
-            <TabsList className="grid w-full grid-cols-5 mb-4">
+            <TabsList className="grid w-full grid-cols-5 mb-4 gap-1">
               <TabsTrigger value="leather" className="p-2 text-xs">
                 <Palette className="w-3 h-3" />
               </TabsTrigger>
@@ -228,7 +228,7 @@ export default function BoxingGloveCustomizer() {
             <TabsContent value="leather" className="space-y-3">
               <Card className="p-3">
                 <h3 className="font-semibold mb-3 text-sm">Leather Color</h3>
-                <div className="grid grid-cols-3 gap-2 mb-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
                   {leatherColors.map((leather) => (
                     <Button
                       key={leather.color}
