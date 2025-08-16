@@ -35,24 +35,92 @@ const buttonVariants = cva(
   }
 )
 
+interface ButtonProps extends React.ComponentProps<"button">, VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+  loading?: boolean;
+  ripple?: boolean;
+}
+
 function Button({
   className,
   variant,
   size,
   asChild = false,
+  loading = false,
+  ripple = true,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot : "button"
+}: ButtonProps) {
+  const Comp = asChild ? Slot : "button";
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  
+  const createRipple = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!ripple || loading) return;
+    
+    const button = buttonRef.current;
+    if (!button) return;
+
+    const circle = document.createElement("span");
+    const diameter = Math.max(button.clientWidth, button.clientHeight);
+    const radius = diameter / 2;
+
+    const rect = button.getBoundingClientRect();
+    
+    circle.style.width = circle.style.height = `${diameter}px`;
+    circle.style.left = `${event.clientX - rect.left - radius}px`;
+    circle.style.top = `${event.clientY - rect.top - radius}px`;
+    circle.classList.add("ripple");
+
+    const existingRipple = button.getElementsByClassName("ripple")[0];
+    if (existingRipple) {
+      existingRipple.remove();
+    }
+
+    button.appendChild(circle);
+  }, [ripple, loading]);
 
   return (
     <Comp
+      ref={buttonRef}
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        loading && "cursor-wait opacity-80",
+        "relative overflow-hidden"
+      )}
+      onClick={(e) => {
+        createRipple(e);
+        props.onClick?.(e);
+      }}
+      disabled={props.disabled || loading}
       {...props}
-    />
+    >
+      <span className={cn("flex items-center gap-2", loading && "opacity-0")}>
+        {props.children}
+      </span>
+      
+      {loading && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+        </div>
+      )}
+      
+      <style jsx>{`
+        .ripple {
+          position: absolute;
+          border-radius: 50%;
+          transform: scale(0);
+          animation: ripple 600ms linear;
+          background-color: rgba(255, 255, 255, 0.7);
+        }
+
+        @keyframes ripple {
+          to {
+            transform: scale(4);
+            opacity: 0;
+          }
+        }
+      `}</style>
+    </Comp>
   )
 }
 

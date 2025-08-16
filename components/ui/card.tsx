@@ -2,12 +2,21 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+interface CardProps extends React.ComponentProps<"div"> {
+  interactive?: boolean;
+  onClick?: () => void;
+}
+
+function Card({ className, interactive = false, onClick, ...props }: CardProps) {
   return (
     <div
       data-slot="card"
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
+        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm fade-in",
+        interactive && "interactive cursor-pointer hover:border-primary/50",
         className
       )}
       {...props}
