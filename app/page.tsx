@@ -1016,6 +1016,38 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 <li>• Free shipping</li>
               </ul>
             </div>
+
+            {/* Debug: Mesh List */}
+            <div className="mt-6">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-800 text-sm">Debug: Mesh List</h3>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadMeshList}
+                  disabled={debugMeshes.length === 0}
+                  className="text-xs"
+                >
+                  <Download className="w-3 h-3 mr-1" />
+                  Download TXT
+                </Button>
+              </div>
+              <div className="max-h-32 overflow-y-auto space-y-1 bg-gray-50 p-3 rounded-lg">
+                {debugMeshes.map((meshName, index) => (
+                  <div
+                    key={index}
+                    className={`text-xs text-gray-700 font-mono px-2 py-1 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
+                      ? 'bg-yellow-100 border-yellow-400 shadow-md'
+                      : 'bg-white border-gray-200 hover:bg-gray-50'
+                      }`}
+                    onMouseEnter={() => setHoveredMesh(meshName)}
+                    onMouseLeave={() => setHoveredMesh(null)}
+                  >
+                    {meshName}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1038,38 +1070,6 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
 
             <div className="space-y-6">
-              {/* Debug: Mesh List */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-gray-800 text-lg">Debug: Mesh List</h3>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleDownloadMeshList}
-                    disabled={debugMeshes.length === 0}
-                    className="text-xs"
-                  >
-                    <Download className="w-3 h-3 mr-1" />
-                    Download TXT
-                  </Button>
-                </div>
-                <div className="max-h-48 overflow-y-auto space-y-1 bg-gray-50 p-3 rounded-lg">
-                  {debugMeshes.map((meshName, index) => (
-                    <div
-                      key={index}
-                      className={`text-xs text-gray-700 font-mono px-3 py-2 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
-                        ? 'bg-yellow-100 border-yellow-400 shadow-md'
-                        : 'bg-white border-gray-200 hover:bg-gray-50'
-                        }`}
-                      onMouseEnter={() => setHoveredMesh(meshName)}
-                      onMouseLeave={() => setHoveredMesh(null)}
-                    >
-                      {meshName}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
               {/* 3D Model Parts Thumbnails */}
               <div>
                 <h3 className="font-semibold text-gray-800 mb-3 text-lg">Model Parts</h3>
