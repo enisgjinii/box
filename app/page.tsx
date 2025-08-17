@@ -14,11 +14,11 @@ import * as THREE from "three"
 // Custom hook to access renderer and expose it via ref
 function useRendererRef(rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>) {
   const { gl } = useThree()
-  
+
   useEffect(() => {
     rendererRef.current = gl
   }, [gl, rendererRef])
-  
+
   return gl
 }
 
@@ -51,12 +51,12 @@ interface Screenshot {
 }
 
 // Advanced Screenshot Preview Component
-function ScreenshotPreview({ 
-  screenshots, 
-  onDelete, 
-  onDownload, 
-  onClear 
-}: { 
+function ScreenshotPreview({
+  screenshots,
+  onDelete,
+  onDownload,
+  onClear
+}: {
   screenshots: Screenshot[]
   onDelete: (id: string) => void
   onDownload: (screenshot: Screenshot) => void
@@ -92,13 +92,13 @@ function ScreenshotPreview({
       {/* Screenshot Grid */}
       <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
         {screenshots.map((screenshot) => (
-          <div 
+          <div
             key={screenshot.id}
             className="relative group cursor-pointer border-2 border-gray-200 rounded-lg overflow-hidden hover:border-blue-500 transition-all"
             onClick={() => setSelectedScreenshot(screenshot)}
           >
-            <img 
-              src={screenshot.dataUrl} 
+            <img
+              src={screenshot.dataUrl}
               alt={screenshot.name}
               className="w-full h-24 object-cover"
             />
@@ -134,9 +134,9 @@ function ScreenshotPreview({
 
       {/* Actions */}
       <div className="flex gap-2">
-        <Button 
-          size="sm" 
-          variant="outline" 
+        <Button
+          size="sm"
+          variant="outline"
           onClick={handleDownloadAll}
           disabled={screenshots.length === 0}
           className="flex-1"
@@ -144,9 +144,9 @@ function ScreenshotPreview({
           <Download className="w-3 h-3 mr-1" />
           Download All
         </Button>
-        <Button 
-          size="sm" 
-          variant="outline" 
+        <Button
+          size="sm"
+          variant="outline"
           onClick={onClear}
           disabled={screenshots.length === 0}
         >
@@ -200,8 +200,8 @@ function ScreenshotPreview({
               </div>
             </div>
             <div className="overflow-auto p-4">
-              <img 
-                src={selectedScreenshot.dataUrl} 
+              <img
+                src={selectedScreenshot.dataUrl}
                 alt={selectedScreenshot.name}
                 style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
                 className="transition-transform"
@@ -217,7 +217,7 @@ function ScreenshotPreview({
 function HomePage() {
   const [selectedPreset, setSelectedPreset] = useState<string | undefined>(undefined);
   const [step, setStep] = useState<'preset' | 'customize'>('preset');
-  
+
   const handlePresetSelect = (preset: any) => {
     setSelectedPreset(preset.id);
     setTimeout(() => setStep('customize'), 300);
@@ -306,14 +306,14 @@ function createOptimizedMaterial(
   emissiveIntensity?: number
 ): THREE.Material {
   const cacheKey = `${materialType}_${color}_${isEmissive}_${emissiveColor}_${emissiveIntensity}`
-  
+
   // Check cache first
   if (materialCache.has(cacheKey)) {
     return materialCache.get(cacheKey)!
   }
 
   const config = MATERIAL_CONFIGS[materialType]
-  
+
   // Create optimized material with minimal properties
   const material = new THREE.MeshStandardMaterial({
     color: new THREE.Color(color),
@@ -341,7 +341,7 @@ function createOptimizedMaterial(
 
   // Cache the material
   materialCache.set(cacheKey, material)
-  
+
   return material
 }
 
@@ -352,7 +352,7 @@ function batchMaterialUpdates(
   onProgress?: (progress: number) => void
 ) {
   const meshes: any[] = []
-  
+
   // Collect all meshes first
   scene.traverse((child: any) => {
     if (child.isMesh) {
@@ -374,47 +374,35 @@ function batchMaterialUpdates(
 
   for (let i = 0; i < meshes.length; i += batchSize) {
     const batch = meshes.slice(i, i + batchSize)
-    
+
     // Use requestAnimationFrame to avoid blocking the main thread
     setTimeout(() => {
       batch.forEach((child) => {
         const meshName = child.name.toLowerCase()
-        
+
         // Determine material properties based on mesh type
-        let color = materialUpdates.leatherColor
+        let color = "#FFFFFF" // Default to white for entire model
         let isEmissive = false
         let emissiveColor = undefined
         let emissiveIntensity = undefined
 
-        if (meshName.includes("palm") || meshName.includes("back") || meshName.includes("cuff") || meshName.includes("wrist")) {
-          color = materialUpdates.leatherColor
-        } else if (meshName.includes("thumb") || meshName.includes("side") || meshName.includes("white")) {
-          color = "#FFFFFF"
-          if (materialUpdates.materialType === 'fluorescent') {
-            isEmissive = true
-            emissiveColor = "#FFFFFF"
-            emissiveIntensity = 0.1
-          }
-        } else if (meshName.includes("front") || meshName.includes("main") || meshName.includes("black")) {
+        // Only palm back, p1, tstrip, and piping should be black
+        if ((meshName.includes("palm") && meshName.includes("back")) || meshName.includes("p1") || meshName.includes("tstrip") || meshName.includes("piping")) {
           color = "#000000"
-          if (materialUpdates.materialType === 'fluorescent') {
-            isEmissive = true
+        } else {
+          // Everything else is white
+          color = "#FFFFFF"
+        }
+
+        // Apply fluorescent effects if needed
+        if (materialUpdates.materialType === 'fluorescent') {
+          isEmissive = true
+          if (color === "#000000") {
             emissiveColor = "#FF00FF"
             emissiveIntensity = 0.2
-          }
-        } else if (meshName.includes("lace") || meshName.includes("string")) {
-          color = materialUpdates.laceColor
-          if (materialUpdates.materialType === 'fluorescent') {
-            isEmissive = true
-            emissiveColor = "#00FFFF"
-            emissiveIntensity = 0.3
-          }
-        } else if (meshName.includes("logo") || meshName.includes("brand")) {
-          color = materialUpdates.logoColor
-          if (materialUpdates.materialType === 'fluorescent') {
-            isEmissive = true
-            emissiveColor = "#FFFF00"
-            emissiveIntensity = 0.4
+          } else {
+            emissiveColor = "#FFFFFF"
+            emissiveIntensity = 0.1
           }
         }
 
@@ -471,6 +459,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const [isTakingScreenshot, setIsTakingScreenshot] = useState(false);
   const [basePrice] = useState(110);
   const [addonsPrice, setAddonsPrice] = useState(0);
+  const [debugMeshes, setDebugMeshes] = useState<string[]>([]);
+  const [hoveredMesh, setHoveredMesh] = useState<string | null>(null);
+  const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const [customization, setCustomization] = useState<GloveCustomization>({
@@ -490,6 +481,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
   const handleMeshesLoaded = useCallback((loadedMeshes: MeshInfo[]) => {
     setMeshes(loadedMeshes);
+    // Extract mesh names for debug
+    const meshNames = loadedMeshes.map(mesh => mesh.name);
+    setDebugMeshes(meshNames);
     setIsLoading(false);
     setError(null);
   }, []);
@@ -507,21 +501,21 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     }
 
     setIsTakingScreenshot(true);
-    
+
     try {
       // Wait for next frame to ensure everything is rendered
       await new Promise(resolve => requestAnimationFrame(resolve));
-      
+
       const canvas = rendererRef.current.domElement;
       const dataUrl = canvas.toDataURL('image/png', 1.0);
-      
+
       const newScreenshot: Screenshot = {
         id: Date.now().toString(),
         dataUrl,
         timestamp: new Date(),
         name: `Spartacus_Glove_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`
       };
-      
+
       setScreenshots(prev => [...prev, newScreenshot]);
       console.log('Screenshot taken successfully');
     } catch (error) {
@@ -544,8 +538,6 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     setIsAutoRotating(prev => !prev);
   }, []);
 
-
-
   const handleAddToCart = useCallback(() => {
     console.log("Adding to cart:", {
       preset,
@@ -560,8 +552,8 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
   const handleMaterialTypeChange = useCallback((materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent') => {
     setActiveTab(materialType);
-    setCustomization(prev => ({ 
-      ...prev, 
+    setCustomization(prev => ({
+      ...prev,
       materialType,
       // Set a default color for the new material type
       leatherColor: MATERIAL_CONFIGS[materialType].colors.primary[0]
@@ -570,16 +562,15 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Top Navigation Bar */}
       <div className="bg-white border-b border-gray-200 px-6 py-3">
         <div className="flex items-center justify-between">
           <Button variant="ghost" onClick={onBack} className="text-gray-600 font-medium">
             ← Back to LeadSeries
           </Button>
           <div className="flex items-center gap-3">
-            <Button 
-              variant="ghost" 
-              size="sm" 
+            <Button
+              variant="ghost"
+              size="sm"
               className="p-2"
               onClick={handleTakeScreenshot}
               disabled={isTakingScreenshot}
@@ -590,9 +581,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 <Camera className="w-4 h-4" />
               )}
             </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
+            <Button
+              variant="ghost"
+              size="sm"
               className="p-2"
               onClick={handleAutoRotate}
             >
@@ -604,10 +595,20 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
       {/* Main 3-Column Grid */}
       <div className="grid grid-cols-12 h-[calc(100vh-72px)]">
-        
+
         {/* Left Column - Controls */}
         <div className="col-span-3 overflow-y-auto">
           <div className="p-6">
+
+            {/* Model Label */}
+            <div className="mb-4">
+              <button
+                onClick={() => setIsOffcanvasOpen(true)}
+                className="text-sm text-blue-600 hover:text-blue-800 font-mono bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-lg border border-blue-200 transition-all cursor-pointer"
+              >
+                @glove-palmback.441aa41e (1).png
+              </button>
+            </div>
 
             {/* Material Tabs */}
             <div className="mb-6">
@@ -646,7 +647,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                   Fluorescent
                 </Button>
               </div>
-              
+
               {/* Material Description */}
               <div className="mt-3 p-3 bg-gray-50 rounded-lg">
                 <h4 className="font-medium text-sm text-gray-800 mb-1">
@@ -672,11 +673,10 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     {currentColorPalette.primary.map((color, index) => (
                       <button
                         key={`primary-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
-                          customization.leatherColor === color 
-                            ? 'ring-2 ring-blue-500 scale-110' 
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${customization.leatherColor === color
+                            ? 'ring-2 ring-blue-500 scale-110'
                             : 'hover:scale-105'
-                        }`}
+                          }`}
                         style={{ backgroundColor: color }}
                         onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
                         title={color}
@@ -684,7 +684,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     ))}
                   </div>
                 </div>
-                
+
                 {/* Secondary Colors */}
                 <div>
                   <h5 className="text-xs font-medium text-gray-600 mb-2">Secondary Colors</h5>
@@ -692,11 +692,10 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     {currentColorPalette.secondary.map((color, index) => (
                       <button
                         key={`secondary-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
-                          customization.leatherColor === color 
-                            ? 'ring-2 ring-blue-500 scale-110' 
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${customization.leatherColor === color
+                            ? 'ring-2 ring-blue-500 scale-110'
                             : 'hover:scale-105'
-                        }`}
+                          }`}
                         style={{ backgroundColor: color }}
                         onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
                         title={color}
@@ -704,7 +703,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     ))}
                   </div>
                 </div>
-                
+
                 {/* Accent Colors */}
                 <div>
                   <h5 className="text-xs font-medium text-gray-600 mb-2">Accent Colors</h5>
@@ -712,11 +711,10 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     {currentColorPalette.accent.map((color, index) => (
                       <button
                         key={`accent-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
-                          customization.leatherColor === color 
-                            ? 'ring-2 ring-blue-500 scale-110' 
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${customization.leatherColor === color
+                            ? 'ring-2 ring-blue-500 scale-110'
                             : 'hover:scale-105'
-                        }`}
+                          }`}
                         style={{ backgroundColor: color }}
                         onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
                         title={color}
@@ -732,7 +730,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
 
         {/* Center Column - 3D Model */}
-        <div className="col-span-6 relative bg-gray-100">
+        <div className="col-span-6 relative bg-white">
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
@@ -741,7 +739,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
               </div>
             </div>
           )}
-          
+
           {error && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="text-center p-6">
@@ -753,18 +751,23 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
           <Canvas
             camera={{
-              position: [2, 1.5, 3],
-              fov: 50,
+              position: [0.5, 0.8, 2.5],
+              fov: 45,
               near: 0.1,
               far: 1000,
             }}
-            gl={{ 
-              antialias: true, 
-              alpha: true, 
+            gl={{
+              antialias: true,
+              alpha: false,
               powerPreference: "high-performance"
             }}
             className="w-full h-full"
+            style={{ background: '#ffffff' }}
+            onCreated={({ gl }) => {
+              gl.setClearColor('#ffffff', 1)
+            }}
           >
+            <color attach="background" args={['#ffffff']} />
             <ambientLight intensity={0.9} />
             <directionalLight position={[5, 5, 5]} intensity={1.5} />
             <directionalLight position={[-5, -5, -5]} intensity={0.7} />
@@ -777,6 +780,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 onMeshesLoaded={handleMeshesLoaded}
                 onError={handleModelError}
                 rendererRef={rendererRef}
+                hoveredMesh={hoveredMesh}
               />
             </Suspense>
 
@@ -799,10 +803,37 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         {/* Right Column - Actions & Pricing */}
         <div className="col-span-3 overflow-y-auto">
           <div className="p-6">
+            {/* Debug Mesh List */}
+            <div className="mb-6">
+              <h3 className="font-semibold text-gray-800 mb-3">Debug: Mesh List</h3>
+              <div className="bg-gray-50 rounded-lg p-3 max-h-48 overflow-y-auto">
+                {debugMeshes.length > 0 ? (
+                  <div className="space-y-1">
+                    {debugMeshes.map((meshName, index) => (
+                      <div
+                        key={index}
+                        className={`text-xs text-gray-700 font-mono px-2 py-1 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
+                            ? 'bg-yellow-100 border-yellow-400 shadow-md'
+                            : 'bg-white border-gray-200 hover:bg-gray-50'
+                          }`}
+                        onMouseEnter={() => setHoveredMesh(meshName)}
+                        onMouseLeave={() => setHoveredMesh(null)}
+                      >
+                        {meshName}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500">No meshes loaded yet...</p>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 mt-2">Total: {debugMeshes.length} meshes</p>
+            </div>
+
             {/* Screenshot Section */}
             <div className="mb-6">
               <h3 className="font-semibold text-gray-800 mb-3">Screenshots</h3>
-              
+
               {screenshots.length > 0 && (
                 <ScreenshotPreview
                   screenshots={screenshots}
@@ -840,7 +871,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
 
             {/* Add to Cart Button */}
-            <Button 
+            <Button
               className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3"
               onClick={handleAddToCart}
             >
@@ -861,6 +892,129 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           </div>
         </div>
       </div>
+
+      {/* Offcanvas Panel */}
+      <div className={`fixed inset-0 z-50 flex transition-opacity duration-300 ${isOffcanvasOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+        {/* Backdrop */}
+        <div
+          className={`absolute inset-0 bg-black transition-opacity duration-300 ${isOffcanvasOpen ? 'bg-opacity-30' : 'bg-opacity-0'}`}
+          onClick={() => setIsOffcanvasOpen(false)}
+        />
+
+        {/* Offcanvas Content */}
+        <div className={`relative w-96 bg-white shadow-2xl h-full overflow-y-auto transform transition-transform duration-300 ease-in-out ${isOffcanvasOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold text-gray-800">Model Details</h2>
+              <button
+                onClick={() => setIsOffcanvasOpen(false)}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-medium text-gray-800 mb-2">Model Information</h3>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-sm text-gray-600 font-mono">@glove-palmback.441aa41e (1).png</p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-medium text-gray-800 mb-2">Thumbnails</h3>
+                <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-attachment.24be5f16.png" alt="Attachment" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">attachment</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-laces.52c88577.png" alt="Laces" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">laces</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-palm-out.9f1515d6.png" alt="Palm Out" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">palm-out</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" alt="Palm Sig" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">palm-sig</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png" alt="Palmback Sig" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">palmback-sig</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-palmback.441aa41e.png" alt="Palmback" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">palmback</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-piping.36e3a4d1.png" alt="Piping" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">piping</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-stitches.b9e91f24.png" alt="Stitches" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">stitches</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-thumb-sig.108aa3cd.png" alt="Thumb Sig" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">thumb-sig</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-thumbin.9585aa5b.png" alt="Thumb In" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">thumbin</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-thumbout.dda38abc.png" alt="Thumb Out" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">thumbout</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-tstrip.019ebe28.png" alt="Tstrip" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">tstrip</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-wrist-sig.3bbdad4c.png" alt="Wrist Sig" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">wrist-sig</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-2 text-center">
+                    <img src="/assets/thumbnails/glove-wristback.891641af.png" alt="Wristback" className="w-full h-16 object-cover rounded mb-1" />
+                    <p className="text-xs text-gray-600 font-mono">wristback</p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-medium text-gray-800 mb-2">Mesh Statistics</h3>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Total Meshes:</span>
+                    <span className="font-medium">{meshes.length}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Visible Meshes:</span>
+                    <span className="font-medium">{meshes.filter(m => m.visible).length}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-medium text-gray-800 mb-2">Current Settings</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Material Type:</span>
+                    <span className="font-medium capitalize">{activeTab}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Primary Color:</span>
+                    <span className="font-medium">{customization.leatherColor}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -871,22 +1025,24 @@ function Model({
   onMeshesLoaded,
   onError,
   rendererRef,
+  hoveredMesh,
 }: {
   url: string
   customization: GloveCustomization
   onMeshesLoaded: (meshes: MeshInfo[]) => void
   onError?: (error: Error) => void
   rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>
+  hoveredMesh?: string | null
 }) {
   const gltf = useGLTF(url)
   const { scene } = gltf
   const modelRef = useRef<THREE.Group>(null)
   const { camera } = useThree()
   const [materialUpdateProgress, setMaterialUpdateProgress] = useState(0)
-  
+
   // Set up renderer ref
   useRendererRef(rendererRef)
-  
+
   const materialUpdates = useMemo(() => ({
     leatherColor: customization.leatherColor,
     laceColor: customization.laceColor,
@@ -908,9 +1064,9 @@ function Model({
         const optimalScale = Math.min(2.5 / maxDimension, 2)
         scene.scale.setScalar(optimalScale)
 
-        const distance = maxDimension * optimalScale * 1.3
-        camera.position.set(distance * 0.7, distance * 0.5, distance * 1.1)
-        camera.lookAt(0, 0.1, 0)
+        const distance = maxDimension * optimalScale * 1.5
+        camera.position.set(distance * 0.2, distance * 0.3, distance * 1.2)
+        camera.lookAt(0, 0, 0)
         camera.updateProjectionMatrix()
       } catch (error) {
         onError?.(error as Error)
@@ -924,7 +1080,7 @@ function Model({
 
     try {
       const meshes: MeshInfo[] = []
-      
+
       // Collect mesh info first (lightweight operation)
       scene.traverse((child: any) => {
         if (child.isMesh) {
@@ -933,7 +1089,7 @@ function Model({
             child.visible = false
             return
           }
-          
+
           meshes.push({
             name: child.name || `Mesh_${meshes.length + 1}`,
             type: child.geometry.type || "Unknown",
@@ -965,6 +1121,40 @@ function Model({
     }
   }, [scene, materialUpdates, onMeshesLoaded, onError])
 
+  // Handle mesh highlighting on hover
+  useEffect(() => {
+    if (!scene) return
+
+    scene.traverse((child: any) => {
+      if (child.isMesh) {
+        // Skip floor meshes
+        if (isFloorMesh(child.name)) {
+          return
+        }
+
+        // Highlight the hovered mesh
+        if (hoveredMesh && child.name === hoveredMesh) {
+          // Store original material if not already stored
+          if (!child.userData.originalMaterial) {
+            child.userData.originalMaterial = child.material.clone()
+          }
+
+          // Create highlight material
+          const highlightMaterial = child.material.clone()
+          highlightMaterial.emissive = new THREE.Color(0xffff00)
+          highlightMaterial.emissiveIntensity = 0.3
+          child.material = highlightMaterial
+        } else {
+          // Restore original material
+          if (child.userData.originalMaterial) {
+            child.material = child.userData.originalMaterial
+            delete child.userData.originalMaterial
+          }
+        }
+      }
+    })
+  }, [hoveredMesh, scene])
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -974,15 +1164,16 @@ function Model({
   }, [])
 
   return (
-    <group ref={modelRef}>
-      <primitive object={scene} />
-      {/* Material update progress indicator */}
-      {materialUpdateProgress > 0 && materialUpdateProgress < 1 && (
-        <div className="absolute top-4 right-4 bg-black bg-opacity-75 text-white px-3 py-1 rounded text-sm">
-          Updating materials... {Math.round(materialUpdateProgress * 100)}%
-        </div>
-      )}
-    </group>
+    <>
+      <group ref={modelRef}>
+        <primitive object={scene} />
+        {/* Material update progress indicator */}
+        {materialUpdateProgress > 0 && materialUpdateProgress < 1 && (
+          <div className="absolute top-4 right-4 bg-black bg-opacity-75 text-white px-3 py-1 rounded text-sm">
+            Updating materials... {Math.round(materialUpdateProgress * 100)}%
+          </div>
+        )}
+      </group></> 
   )
 }
 
