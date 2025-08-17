@@ -216,15 +216,43 @@ function ScreenshotPreview({
 
 function HomePage() {
   const [selectedPreset, setSelectedPreset] = useState<string | undefined>(undefined);
-  const [step, setStep] = useState<'preset' | 'customize'>('preset');
+  const [step, setStep] = useState<'preset' | 'loading' | 'customize'>('preset');
 
   const handlePresetSelect = (preset: any) => {
     setSelectedPreset(preset.id);
-    setTimeout(() => setStep('customize'), 300);
+    setStep('loading');
+    // Simulate loading time for 3D model preparation
+    setTimeout(() => setStep('customize'), 2000);
   };
 
   if (step === 'preset') {
     return <PresetSelector onSelect={handlePresetSelect} selectedId={selectedPreset} />;
+  }
+
+  if (step === 'loading') {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center space-y-6">
+          <div className="relative">
+            <Loader2 className="h-16 w-16 animate-spin text-blue-600 mx-auto" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-8 h-8 bg-blue-600 rounded-full animate-pulse"></div>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold text-gray-800">Preparing Your Customizer</h2>
+            <p className="text-gray-600 max-w-md mx-auto">
+              Loading 3D model and customization tools...
+            </p>
+          </div>
+          <div className="flex items-center justify-center space-x-2">
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce"></div>
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
