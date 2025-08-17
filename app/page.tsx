@@ -380,18 +380,34 @@ function batchMaterialUpdates(
       batch.forEach((child) => {
         const meshName = child.name.toLowerCase()
 
+        // Check if this mesh belongs to the selected part
+        const isSelectedPartMesh = materialUpdates.isMeshForSelectedPart ? materialUpdates.isMeshForSelectedPart(child.name) : false
+
         // Determine material properties based on mesh type
         let color = "#FFFFFF" // Default to white for entire model
         let isEmissive = false
         let emissiveColor = undefined
         let emissiveIntensity = undefined
 
-        // Only palm back, p1, tstrip, and piping should be black
-        if ((meshName.includes("palm") && meshName.includes("back")) || meshName.includes("p1") || meshName.includes("tstrip") || meshName.includes("piping")) {
-          color = "#000000"
+        // Only apply custom materials to the selected part's meshes
+        if (isSelectedPartMesh) {
+          color = materialUpdates.leatherColor
+          
+          // Apply fluorescent effects if needed
+          if (materialUpdates.materialType === 'fluorescent') {
+            isEmissive = true
+            emissiveColor = color
+            emissiveIntensity = 0.3
+          }
         } else {
-          // Everything else is white
-          color = "#FFFFFF"
+          // For non-selected parts, keep default appearance
+          // Only palm back, p1, tstrip, and piping should be black
+          if ((meshName.includes("palm") && meshName.includes("back")) || meshName.includes("p1") || meshName.includes("tstrip") || meshName.includes("piping")) {
+            color = "#000000"
+          } else {
+            // Everything else is white
+            color = "#FFFFFF"
+          }
         }
 
         // Apply fluorescent effects if needed
@@ -408,7 +424,7 @@ function batchMaterialUpdates(
 
         // Create or get cached material
         const material = createOptimizedMaterial(
-          materialUpdates.materialType,
+          isSelectedPartMesh ? materialUpdates.materialType : 'plain',
           color,
           isEmissive,
           emissiveColor,
@@ -541,6 +557,21 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     setIsThumbnailModalOpen(false);
   }, []);
 
+  const handleDownloadMeshList = useCallback(() => {
+    if (debugMeshes.length === 0) return;
+    
+    const meshListText = debugMeshes.map((mesh, index) => `${index + 1}. ${mesh}`).join('\n');
+    const blob = new Blob([meshListText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mesh-list.txt';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [debugMeshes]);
+
   // Mapping for thumbnail filenames
   const getThumbnailPath = (partName: string) => {
     const thumbnailMap: { [key: string]: string } = {
@@ -560,6 +591,34 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
       'wristback': 'glove-wristback.891641af.png'
     };
     return `/assets/thumbnails/${thumbnailMap[partName] || 'glove-palmback.441aa41e.png'}`;
+  };
+
+  // Mapping for part names to mesh keywords
+  const getPartMeshKeywords = (partName: string): string[] => {
+    const partMeshMap: { [key: string]: string[] } = {
+      'attachment': ['attachment'],
+      'laces': ['laces', 'lace'],
+      'palm-out': ['palm', 'out'],
+      'palm-sig': ['palm', 'sig'],
+      'palmback-sig': ['palmback', 'sig'],
+      'palmback': ['palmback', 'palm', 'back'],
+      'piping': ['piping', 'pipe'],
+      'stitches': ['stitches', 'stitch'],
+      'thumb-sig': ['thumb', 'sig'],
+      'thumb-in': ['thumb', 'in'],
+      'thumb-out': ['thumb', 'out'],
+      'tstrip': ['tstrip', 'strip'],
+      'wrist-sig': ['wrist', 'sig'],
+      'wristback': ['wristback', 'wrist', 'back']
+    };
+    return partMeshMap[partName] || ['palmback'];
+  };
+
+  // Check if a mesh belongs to the selected part
+  const isMeshForSelectedPart = (meshName: string): boolean => {
+    const keywords = getPartMeshKeywords(selectedPart);
+    const lowerMeshName = meshName.toLowerCase();
+    return keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
   };
 
   const handleAutoRotate = useCallback(() => {
@@ -622,18 +681,18 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
       </div>
 
       {/* Main 3-Column Grid */}
-      <div className="grid grid-cols-12 h-[calc(100vh-72px)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 h-[calc(100vh-72px)]">
 
         {/* Left Column - Controls */}
-        <div className="col-span-3 overflow-y-auto">
+        <div className="lg:col-span-3 col-span-1 overflow-y-auto order-2 lg:order-1">
           <div className="p-6">
 
                         {/* Selected Thumbnail Button with Label */}
             <div className="mb-4 relative">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col sm:flex-row items-center gap-4">
                 <button
                   onClick={() => setIsThumbnailModalOpen(true)}
-                  className="w-32 h-32 bg-white rounded-lg border-2 border-blue-300 flex items-center justify-center hover:bg-blue-50 transition-all cursor-pointer overflow-hidden"
+                  className="w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32 bg-white rounded-lg border-2 border-blue-300 flex items-center justify-center hover:bg-blue-50 transition-all cursor-pointer overflow-hidden"
                 >
                   <img 
                     src={getThumbnailPath(selectedPart)} 
@@ -647,20 +706,30 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 </button>
                 
                 {/* Label */}
-                <div className="flex flex-col">
-                  <span className="text-lg font-semibold text-gray-800 capitalize">
+                <div className="flex flex-col text-center sm:text-left">
+                  <span className="text-base sm:text-lg font-semibold text-gray-800 capitalize">
                     {selectedPart.replace('-', ' ')}
                   </span>
-                  <span className="text-sm text-gray-600">
+                  <span className="text-xs sm:text-sm text-gray-600">
                     Click to change part
                   </span>
                 </div>
               </div>
             </div>
 
+            {/* Part Customization Header */}
+            <div className="mb-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
+              <h3 className="font-semibold text-blue-800 text-sm sm:text-base mb-1">
+                Customizing: {selectedPart.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+              </h3>
+              <p className="text-xs text-blue-600">
+                Select material type and color for this part
+              </p>
+            </div>
+
             {/* Material Tabs */}
             <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3">Material Type</h3>
+              <h3 className="font-semibold text-gray-800 mb-3 text-sm sm:text-base">Material Type</h3>
               <div className="grid grid-cols-2 gap-1">
                 <Button
                   variant={activeTab === 'plain' ? 'default' : 'outline'}
@@ -717,7 +786,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 {/* Primary Colors */}
                 <div>
                   <h5 className="text-xs font-medium text-gray-600 mb-2">Primary Colors</h5>
-                  <div className="grid grid-cols-6 gap-2">
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {currentColorPalette.primary.map((color, index) => (
                       <button
                         key={`primary-${index}`}
@@ -736,7 +805,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 {/* Secondary Colors */}
                 <div>
                   <h5 className="text-xs font-medium text-gray-600 mb-2">Secondary Colors</h5>
-                  <div className="grid grid-cols-6 gap-2">
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {currentColorPalette.secondary.map((color, index) => (
                       <button
                         key={`secondary-${index}`}
@@ -755,7 +824,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 {/* Accent Colors */}
                 <div>
                   <h5 className="text-xs font-medium text-gray-600 mb-2">Accent Colors</h5>
-                  <div className="grid grid-cols-6 gap-2">
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {currentColorPalette.accent.map((color, index) => (
                       <button
                         key={`accent-${index}`}
@@ -778,7 +847,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
 
         {/* Center Column - 3D Model */}
-        <div className="col-span-6 relative bg-white">
+        <div className="lg:col-span-6 col-span-1 relative bg-white order-1 lg:order-2">
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
@@ -829,6 +898,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 onError={handleModelError}
                 rendererRef={rendererRef}
                 hoveredMesh={hoveredMesh}
+                selectedPart={selectedPart}
               />
             </Suspense>
 
@@ -849,9 +919,42 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
 
         {/* Right Column - Actions & Pricing */}
-        <div className="col-span-3 overflow-y-auto">
+        <div className="lg:col-span-3 col-span-1 overflow-y-auto order-3">
           <div className="p-6">
 
+
+            {/* Debug: Mesh List */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-800 text-sm sm:text-base">Debug: Mesh List</h3>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadMeshList}
+                  disabled={debugMeshes.length === 0}
+                  className="text-xs"
+                >
+                  <Download className="w-3 h-3 mr-1" />
+                  Download TXT
+                </Button>
+              </div>
+              <div className="max-h-48 overflow-y-auto space-y-1">
+                {debugMeshes.map((meshName, index) => (
+                  <div
+                    key={index}
+                    className={`text-xs text-gray-700 font-mono px-2 py-1 rounded border cursor-pointer transition-all ${
+                      hoveredMesh === meshName
+                        ? 'bg-yellow-100 border-yellow-400 shadow-md'
+                        : 'bg-white border-gray-200 hover:bg-gray-50'
+                    }`}
+                    onMouseEnter={() => setHoveredMesh(meshName)}
+                    onMouseLeave={() => setHoveredMesh(null)}
+                  >
+                    {meshName}
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {/* Screenshot Section - Only show when there are screenshots */}
             {screenshots.length > 0 && (
@@ -1020,9 +1123,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           />
           
           {/* Modal Content */}
-          <div className="relative bg-white rounded-lg shadow-lg max-w-4xl max-h-[90vh] overflow-hidden">
-            <div className="p-6 border-b flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-800">3D Model Parts</h2>
+          <div className="relative bg-white rounded-lg shadow-lg w-[95vw] max-w-4xl max-h-[90vh] overflow-hidden mx-4">
+            <div className="p-4 sm:p-6 border-b flex items-center justify-between">
+              <h2 className="text-lg sm:text-xl font-semibold text-gray-800">3D Model Parts</h2>
               <button
                 onClick={() => setIsThumbnailModalOpen(false)}
                 className="text-gray-500 hover:text-gray-700"
@@ -1031,36 +1134,36 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
               </button>
             </div>
             
-            <div className="p-6 overflow-y-auto max-h-[70vh]">
-              <div className="grid grid-cols-4 gap-4">
+            <div className="p-4 sm:p-6 overflow-y-auto max-h-[70vh]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div 
-                  className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                  className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
                   onClick={() => handleThumbnailClick('attachment')}
                 >
-                  <img src="/assets/thumbnails/glove-attachment.24be5f16.png" alt="Attachment" className="w-full h-24 object-cover rounded mb-3" />
-                  <p className="text-sm text-gray-700 font-medium">Attachment</p>
+                  <img src="/assets/thumbnails/glove-attachment.24be5f16.png" alt="Attachment" className="w-full h-16 sm:h-20 lg:h-24 object-cover rounded mb-2 sm:mb-3" />
+                  <p className="text-xs sm:text-sm text-gray-700 font-medium">Attachment</p>
                 </div>
-                <div 
-                  className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                  onClick={() => handleThumbnailClick('laces')}
-                >
-                  <img src="/assets/thumbnails/glove-laces.52c88577.png" alt="Laces" className="w-full h-24 object-cover rounded mb-3" />
-                  <p className="text-sm text-gray-700 font-medium">Laces</p>
-                </div>
-                <div 
-                  className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                  onClick={() => handleThumbnailClick('palm-out')}
-                >
-                  <img src="/assets/thumbnails/glove-palm-out.9f1515d6.png" alt="Palm Out" className="w-full h-24 object-cover rounded mb-3" />
-                  <p className="text-sm text-gray-700 font-medium">Palm Out</p>
-                </div>
-                <div 
-                  className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                  onClick={() => handleThumbnailClick('palm-sig')}
-                >
-                  <img src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" alt="Palm Sig" className="w-full h-24 object-cover rounded mb-3" />
-                  <p className="text-sm text-gray-700 font-medium">Palm Sig</p>
-                </div>
+                                  <div 
+                    className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handleThumbnailClick('laces')}
+                  >
+                    <img src="/assets/thumbnails/glove-laces.52c88577.png" alt="Laces" className="w-full h-16 sm:h-20 lg:h-24 object-cover rounded mb-2 sm:mb-3" />
+                    <p className="text-xs sm:text-sm text-gray-700 font-medium">Laces</p>
+                  </div>
+                                  <div 
+                    className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handleThumbnailClick('palm-out')}
+                  >
+                    <img src="/assets/thumbnails/glove-palm-out.9f1515d6.png" alt="Palm Out" className="w-full h-16 sm:h-20 lg:h-24 object-cover rounded mb-2 sm:mb-3" />
+                    <p className="text-xs sm:text-sm text-gray-700 font-medium">Palm Out</p>
+                  </div>
+                                  <div 
+                    className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handleThumbnailClick('palm-sig')}
+                  >
+                    <img src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" alt="Palm Sig" className="w-full h-16 sm:h-20 lg:h-24 object-cover rounded mb-2 sm:mb-3" />
+                    <p className="text-xs sm:text-sm text-gray-700 font-medium">Palm Sig</p>
+                  </div>
                 <div 
                   className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
                   onClick={() => handleThumbnailClick('palmback-sig')}
@@ -1147,6 +1250,7 @@ function Model({
   onError,
   rendererRef,
   hoveredMesh,
+  selectedPart,
 }: {
   url: string
   customization: GloveCustomization
@@ -1154,12 +1258,41 @@ function Model({
   onError?: (error: Error) => void
   rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>
   hoveredMesh?: string | null
+  selectedPart: string
 }) {
   const gltf = useGLTF(url)
   const { scene } = gltf
   const modelRef = useRef<THREE.Group>(null)
   const { camera } = useThree()
   const [materialUpdateProgress, setMaterialUpdateProgress] = useState(0)
+
+  // Mapping for part names to mesh keywords
+  const getPartMeshKeywords = (partName: string): string[] => {
+    const partMeshMap: { [key: string]: string[] } = {
+      'attachment': ['attachment'],
+      'laces': ['laces', 'lace'],
+      'palm-out': ['palm', 'out'],
+      'palm-sig': ['palm', 'sig'],
+      'palmback-sig': ['palmback', 'sig'],
+      'palmback': ['palmback', 'palm', 'back'],
+      'piping': ['piping', 'pipe'],
+      'stitches': ['stitches', 'stitch'],
+      'thumb-sig': ['thumb', 'sig'],
+      'thumb-in': ['thumb', 'in'],
+      'thumb-out': ['thumb', 'out'],
+      'tstrip': ['tstrip', 'strip'],
+      'wrist-sig': ['wrist', 'sig'],
+      'wristback': ['wristback', 'wrist', 'back']
+    };
+    return partMeshMap[partName] || ['palmback'];
+  };
+
+  // Check if a mesh belongs to the selected part
+  const isMeshForSelectedPart = (meshName: string): boolean => {
+    const keywords = getPartMeshKeywords(selectedPart);
+    const lowerMeshName = meshName.toLowerCase();
+    return keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
+  };
 
   // Set up renderer ref
   useRendererRef(rendererRef)
@@ -1169,8 +1302,9 @@ function Model({
     laceColor: customization.laceColor,
     logoColor: customization.logoColor,
     topColor: customization.topColor || "#CD7F32",
-    materialType: customization.materialType
-  }), [customization.leatherColor, customization.laceColor, customization.logoColor, customization.topColor, customization.materialType])
+    materialType: customization.materialType,
+    selectedPart: selectedPart
+  }), [customization.leatherColor, customization.laceColor, customization.logoColor, customization.topColor, customization.materialType, selectedPart])
 
   useEffect(() => {
     if (modelRef.current && scene) {
@@ -1231,7 +1365,7 @@ function Model({
       // Apply materials in batches with progress tracking
       batchMaterialUpdates(
         scene,
-        materialUpdates,
+        { ...materialUpdates, isMeshForSelectedPart },
         (progress) => {
           setMaterialUpdateProgress(progress)
         }
