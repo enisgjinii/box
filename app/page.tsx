@@ -8,12 +8,17 @@ import { OrbitControls, Environment, useGLTF, Preload } from "@react-three/drei"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { PresetSelector } from "@/components/preset-selector"
-import { Upload, Palette, Lightbulb, Layers, ImageIcon, Loader2, RotateCcw, Camera, ShoppingCart } from "lucide-react"
+import { Upload, Palette, Lightbulb, Layers, ImageIcon, Loader2, RotateCcw, Camera, ShoppingCart, Download, X, ZoomIn, ZoomOut, RefreshCw } from "lucide-react"
 import * as THREE from "three"
 
-// Custom hook to access renderer
-function useRenderer() {
+// Custom hook to access renderer and expose it via ref
+function useRendererRef(rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>) {
   const { gl } = useThree()
+  
+  useEffect(() => {
+    rendererRef.current = gl
+  }, [gl, rendererRef])
+  
   return gl
 }
 
@@ -35,30 +40,178 @@ interface GloveCustomization {
   logoPosition: { x: number; y: number; z: number }
   logoScale: number
   topColor?: string
+  materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent'
 }
 
-// Component to handle screenshot functionality
-function ScreenshotHandler({ onScreenshot }: { onScreenshot: (dataUrl: string) => void }) {
-  const renderer = useRenderer()
-  
-  useEffect(() => {
-    const handleScreenshot = () => {
-      if (renderer && renderer.domElement) {
-        try {
-          const canvas = renderer.domElement
-          const dataUrl = canvas.toDataURL('image/png')
-          onScreenshot(dataUrl)
-        } catch (error) {
-          console.error('Screenshot error:', error)
-        }
-      }
-    }
+interface Screenshot {
+  id: string
+  dataUrl: string
+  timestamp: Date
+  name: string
+}
 
-    // Expose the screenshot function globally
-    (window as any).takeScreenshot = handleScreenshot
-  }, [renderer, onScreenshot])
+// Advanced Screenshot Preview Component
+function ScreenshotPreview({ 
+  screenshots, 
+  onDelete, 
+  onDownload, 
+  onClear 
+}: { 
+  screenshots: Screenshot[]
+  onDelete: (id: string) => void
+  onDownload: (screenshot: Screenshot) => void
+  onClear: () => void
+}) {
+  const [selectedScreenshot, setSelectedScreenshot] = useState<Screenshot | null>(null)
+  const [zoom, setZoom] = useState(1)
 
-  return null
+  const handleDownload = (screenshot: Screenshot) => {
+    const link = document.createElement('a')
+    link.download = `${screenshot.name}.png`
+    link.href = screenshot.dataUrl
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  const handleDownloadAll = () => {
+    screenshots.forEach((screenshot, index) => {
+      setTimeout(() => {
+        const link = document.createElement('a')
+        link.download = `${screenshot.name}_${index + 1}.png`
+        link.href = screenshot.dataUrl
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }, index * 100)
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Screenshot Grid */}
+      <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+        {screenshots.map((screenshot) => (
+          <div 
+            key={screenshot.id}
+            className="relative group cursor-pointer border-2 border-gray-200 rounded-lg overflow-hidden hover:border-blue-500 transition-all"
+            onClick={() => setSelectedScreenshot(screenshot)}
+          >
+            <img 
+              src={screenshot.dataUrl} 
+              alt={screenshot.name}
+              className="w-full h-24 object-cover"
+            />
+            <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all flex items-center justify-center">
+              <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-6 w-6 p-0"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleDownload(screenshot)
+                  }}
+                >
+                  <Download className="w-3 h-3" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-6 w-6 p-0"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDelete(screenshot.id)
+                  }}
+                >
+                  <X className="w-3 h-3" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Actions */}
+      <div className="flex gap-2">
+        <Button 
+          size="sm" 
+          variant="outline" 
+          onClick={handleDownloadAll}
+          disabled={screenshots.length === 0}
+          className="flex-1"
+        >
+          <Download className="w-3 h-3 mr-1" />
+          Download All
+        </Button>
+        <Button 
+          size="sm" 
+          variant="outline" 
+          onClick={onClear}
+          disabled={screenshots.length === 0}
+        >
+          <X className="w-3 h-3" />
+        </Button>
+      </div>
+
+      {/* Full Preview Modal */}
+      {selectedScreenshot && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-4xl max-h-[90vh] overflow-hidden">
+            <div className="p-4 border-b flex items-center justify-between">
+              <h3 className="font-semibold">{selectedScreenshot.name}</h3>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setZoom(Math.max(0.5, zoom - 0.25))}
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </Button>
+                <span className="text-sm text-gray-600">{Math.round(zoom * 100)}%</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setZoom(Math.min(3, zoom + 0.25))}
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setZoom(1)}
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleDownload(selectedScreenshot)}
+                >
+                  <Download className="w-4 h-4" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelectedScreenshot(null)}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="overflow-auto p-4">
+              <img 
+                src={selectedScreenshot.dataUrl} 
+                alt={selectedScreenshot.name}
+                style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+                className="transition-transform"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function HomePage() {
@@ -81,6 +234,232 @@ function HomePage() {
   );
 }
 
+// Material configurations for different types
+const MATERIAL_CONFIGS = {
+  plain: {
+    roughness: 0.8,
+    metalness: 0.0,
+    envMapIntensity: 0.5,
+    clearcoat: 0.0,
+    clearcoatRoughness: 0.0,
+    emissive: '#000000',
+    emissiveIntensity: 0.0,
+    colors: {
+      primary: ['#1E40AF', '#059669', '#DC2626', '#9CA3AF', '#F59E0B', '#CD7F32'],
+      secondary: ['#0EA5E9', '#7C3AED', '#EF4444', '#8B5CF6', '#B91C1C', '#64748B'],
+      accent: ['#10B981', '#1F2937', '#3B82F6', '#6B7280', '#7C2D12', '#374151']
+    }
+  },
+  metallic: {
+    roughness: 0.2,
+    metalness: 0.9,
+    envMapIntensity: 1.2,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.1,
+    emissive: '#000000',
+    emissiveIntensity: 0.0,
+    colors: {
+      primary: ['#FFD700', '#C0C0C0', '#CD7F32', '#B8860B', '#DAA520', '#FFA500'],
+      secondary: ['#E5E4E2', '#F5F5DC', '#F0E68C', '#D2B48C', '#DEB887', '#F4A460'],
+      accent: ['#FF8C00', '#FF6347', '#FF4500', '#DC143C', '#B22222', '#8B0000']
+    }
+  },
+  matte: {
+    roughness: 1.0,
+    metalness: 0.0,
+    envMapIntensity: 0.1,
+    clearcoat: 0.0,
+    clearcoatRoughness: 1.0,
+    emissive: '#000000',
+    emissiveIntensity: 0.0,
+    colors: {
+      primary: ['#2F4F4F', '#696969', '#708090', '#778899', '#B0C4DE', '#4682B4'],
+      secondary: ['#556B2F', '#6B8E23', '#808000', '#BDB76B', '#F0E68C', '#EEE8AA'],
+      accent: ['#8B4513', '#A0522D', '#CD853F', '#D2691E', '#BC8F8F', '#F4A460']
+    }
+  },
+  fluorescent: {
+    roughness: 0.3,
+    metalness: 0.1,
+    envMapIntensity: 0.8,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.2,
+    emissive: '#FF00FF',
+    emissiveIntensity: 0.3,
+    colors: {
+      primary: ['#FF1493', '#FF69B4', '#FF1493', '#FF007F', '#FF0080', '#FF1493'],
+      secondary: ['#00FFFF', '#00CED1', '#40E0D0', '#48D1CC', '#20B2AA', '#008B8B'],
+      accent: ['#FFFF00', '#FFD700', '#FFA500', '#FF8C00', '#FF6347', '#FF4500']
+    }
+  }
+}
+
+// Material cache to avoid recreating materials
+const materialCache = new Map<string, THREE.Material>()
+
+// Optimized material factory function
+function createOptimizedMaterial(
+  materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent',
+  color: string,
+  isEmissive: boolean = false,
+  emissiveColor?: string,
+  emissiveIntensity?: number
+): THREE.Material {
+  const cacheKey = `${materialType}_${color}_${isEmissive}_${emissiveColor}_${emissiveIntensity}`
+  
+  // Check cache first
+  if (materialCache.has(cacheKey)) {
+    return materialCache.get(cacheKey)!
+  }
+
+  const config = MATERIAL_CONFIGS[materialType]
+  
+  // Create optimized material with minimal properties
+  const material = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color),
+    roughness: config.roughness,
+    metalness: config.metalness,
+    envMapIntensity: config.envMapIntensity,
+    clearcoat: config.clearcoat,
+    clearcoatRoughness: config.clearcoatRoughness,
+    transparent: false,
+    side: THREE.FrontSide, // Only render front faces for performance
+    flatShading: false,
+    wireframe: false,
+  })
+
+  // Apply emissive properties only when needed
+  if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
+    material.emissive = new THREE.Color(emissiveColor)
+    material.emissiveIntensity = emissiveIntensity
+  }
+
+  // Optimize material for performance
+  material.needsUpdate = false
+  material.fog = false // Disable fog for better performance
+  material.lights = true // Enable lighting
+
+  // Cache the material
+  materialCache.set(cacheKey, material)
+  
+  return material
+}
+
+// Batch material updates for better performance
+function batchMaterialUpdates(
+  scene: THREE.Group,
+  materialUpdates: any,
+  onProgress?: (progress: number) => void
+) {
+  const meshes: any[] = []
+  
+  // Collect all meshes first
+  scene.traverse((child: any) => {
+    if (child.isMesh) {
+      // Skip floor meshes
+      if (isFloorMesh(child.name)) {
+        child.visible = false
+        return
+      }
+      meshes.push(child)
+    }
+  })
+
+  const totalMeshes = meshes.length
+  const materialConfig = MATERIAL_CONFIGS[materialUpdates.materialType as keyof typeof MATERIAL_CONFIGS]
+
+  // Process meshes in batches for better performance
+  const batchSize = 10
+  let processedCount = 0
+
+  for (let i = 0; i < meshes.length; i += batchSize) {
+    const batch = meshes.slice(i, i + batchSize)
+    
+    // Use requestAnimationFrame to avoid blocking the main thread
+    setTimeout(() => {
+      batch.forEach((child) => {
+        const meshName = child.name.toLowerCase()
+        
+        // Determine material properties based on mesh type
+        let color = materialUpdates.leatherColor
+        let isEmissive = false
+        let emissiveColor = undefined
+        let emissiveIntensity = undefined
+
+        if (meshName.includes("palm") || meshName.includes("back") || meshName.includes("cuff") || meshName.includes("wrist")) {
+          color = materialUpdates.leatherColor
+        } else if (meshName.includes("thumb") || meshName.includes("side") || meshName.includes("white")) {
+          color = "#FFFFFF"
+          if (materialUpdates.materialType === 'fluorescent') {
+            isEmissive = true
+            emissiveColor = "#FFFFFF"
+            emissiveIntensity = 0.1
+          }
+        } else if (meshName.includes("front") || meshName.includes("main") || meshName.includes("black")) {
+          color = "#000000"
+          if (materialUpdates.materialType === 'fluorescent') {
+            isEmissive = true
+            emissiveColor = "#FF00FF"
+            emissiveIntensity = 0.2
+          }
+        } else if (meshName.includes("lace") || meshName.includes("string")) {
+          color = materialUpdates.laceColor
+          if (materialUpdates.materialType === 'fluorescent') {
+            isEmissive = true
+            emissiveColor = "#00FFFF"
+            emissiveIntensity = 0.3
+          }
+        } else if (meshName.includes("logo") || meshName.includes("brand")) {
+          color = materialUpdates.logoColor
+          if (materialUpdates.materialType === 'fluorescent') {
+            isEmissive = true
+            emissiveColor = "#FFFF00"
+            emissiveIntensity = 0.4
+          }
+        }
+
+        // Create or get cached material
+        const material = createOptimizedMaterial(
+          materialUpdates.materialType,
+          color,
+          isEmissive,
+          emissiveColor,
+          emissiveIntensity
+        )
+
+        // Apply material efficiently
+        if (child.material !== material) {
+          // Dispose old material if it's not cached
+          if (child.material && !materialCache.has(child.material.uuid)) {
+            child.material.dispose()
+          }
+          child.material = material
+        }
+
+        processedCount++
+        if (onProgress) {
+          onProgress(processedCount / totalMeshes)
+        }
+      })
+    }, 0) // Use setTimeout with 0 delay for non-blocking execution
+  }
+}
+
+// Memory management for materials
+function cleanupMaterialCache() {
+  materialCache.forEach((material) => {
+    material.dispose()
+  })
+  materialCache.clear()
+}
+
+// Helper function to identify floor meshes
+function isFloorMesh(meshName: string): boolean {
+  const floorKeywords = ['floor', 'ground', 'base', 'plane', 'surface', 'table', 'platform']
+  const lowerName = meshName.toLowerCase()
+  return floorKeywords.some(keyword => lowerName.includes(keyword))
+}
+
 function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack: () => void }) {
   const [modelUrl, setModelUrl] = useState("/assets/3d/lead-series-lace-up-x1.5b8af14d.glb");
   const [meshes, setMeshes] = useState<MeshInfo[]>([]);
@@ -88,11 +467,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'plain' | 'metallic' | 'matte' | 'fluorescent'>('plain');
   const [isAutoRotating, setIsAutoRotating] = useState(false);
-  const [selectedHand, setSelectedHand] = useState<'left' | 'right'>('right');
-  const [screenshot, setScreenshot] = useState<string | null>(null);
+  const [screenshots, setScreenshots] = useState<Screenshot[]>([]);
+  const [isTakingScreenshot, setIsTakingScreenshot] = useState(false);
   const [basePrice] = useState(110);
   const [addonsPrice, setAddonsPrice] = useState(0);
-  const [renderer, setRenderer] = useState<THREE.WebGLRenderer | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const [customization, setCustomization] = useState<GloveCustomization>({
     leatherColor: "#CD7F32", // Copper/brown color for palm back
@@ -102,7 +481,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     logoPosition: { x: 0, y: 0.5, z: 0.8 },
     logoScale: 1,
     topColor: "#CD7F32", // Copper top color
+    materialType: 'plain'
   });
+
+  // Get current material configuration
+  const currentMaterialConfig = MATERIAL_CONFIGS[activeTab];
+  const currentColorPalette = currentMaterialConfig.colors;
 
   const handleMeshesLoaded = useCallback((loadedMeshes: MeshInfo[]) => {
     setMeshes(loadedMeshes);
@@ -116,27 +500,51 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     console.error("Model loading error:", error);
   }, []);
 
-  const handleTakeScreenshot = useCallback(() => {
-    // Use the global screenshot function
-    if ((window as any).takeScreenshot) {
-      (window as any).takeScreenshot();
-    } else {
-      console.error('Screenshot function not available');
+  const handleTakeScreenshot = useCallback(async () => {
+    if (!rendererRef.current) {
+      console.error('Renderer not available');
+      return;
+    }
+
+    setIsTakingScreenshot(true);
+    
+    try {
+      // Wait for next frame to ensure everything is rendered
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      
+      const canvas = rendererRef.current.domElement;
+      const dataUrl = canvas.toDataURL('image/png', 1.0);
+      
+      const newScreenshot: Screenshot = {
+        id: Date.now().toString(),
+        dataUrl,
+        timestamp: new Date(),
+        name: `Spartacus_Glove_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`
+      };
+      
+      setScreenshots(prev => [...prev, newScreenshot]);
+      console.log('Screenshot taken successfully');
+    } catch (error) {
+      console.error('Screenshot error:', error);
+      alert('Failed to take screenshot. Please try again.');
+    } finally {
+      setIsTakingScreenshot(false);
     }
   }, []);
 
-  const handleScreenshotTaken = useCallback((dataUrl: string) => {
-    setScreenshot(dataUrl);
-    console.log('Screenshot taken successfully');
+  const handleDeleteScreenshot = useCallback((id: string) => {
+    setScreenshots(prev => prev.filter(s => s.id !== id));
+  }, []);
+
+  const handleClearScreenshots = useCallback(() => {
+    setScreenshots([]);
   }, []);
 
   const handleAutoRotate = useCallback(() => {
     setIsAutoRotating(prev => !prev);
   }, []);
 
-  const handleHandChange = useCallback((direction: 'left' | 'right') => {
-    setSelectedHand(direction);
-  }, []);
+
 
   const handleAddToCart = useCallback(() => {
     console.log("Adding to cart:", {
@@ -150,26 +558,45 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
   const totalPrice = basePrice + addonsPrice;
 
+  const handleMaterialTypeChange = useCallback((materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent') => {
+    setActiveTab(materialType);
+    setCustomization(prev => ({ 
+      ...prev, 
+      materialType,
+      // Set a default color for the new material type
+      leatherColor: MATERIAL_CONFIGS[materialType].colors.primary[0]
+    }));
+  }, []);
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top Navigation Bar */}
       <div className="bg-white border-b border-gray-200 px-6 py-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onBack} className="text-gray-600 font-medium">
-              ← Back to LeadSeries
-            </Button>
-            <h1 className="font-bold text-red-700 text-xl tracking-wide">LeadSeries</h1>
-          </div>
+          <Button variant="ghost" onClick={onBack} className="text-gray-600 font-medium">
+            ← Back to LeadSeries
+          </Button>
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" className="p-2">
-              <ImageIcon className="w-4 h-4" />
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="p-2"
+              onClick={handleTakeScreenshot}
+              disabled={isTakingScreenshot}
+            >
+              {isTakingScreenshot ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Camera className="w-4 h-4" />
+              )}
             </Button>
-            <Button variant="ghost" size="sm" className="p-2">
-              <Upload className="w-4 h-4" />
-            </Button>
-            <Button variant="outline" size="sm" className="font-medium">
-              SHOW MENU
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="p-2"
+              onClick={handleAutoRotate}
+            >
+              <RotateCcw className={`w-4 h-4 ${isAutoRotating ? 'text-blue-600' : ''}`} />
             </Button>
           </div>
         </div>
@@ -179,16 +606,8 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
       <div className="grid grid-cols-12 h-[calc(100vh-72px)]">
         
         {/* Left Column - Controls */}
-        <div className="col-span-3 bg-white border-r border-gray-200 overflow-y-auto">
+        <div className="col-span-3 overflow-y-auto">
           <div className="p-6">
-            {/* Back Button */}
-            <Button 
-              variant="outline" 
-              onClick={onBack}
-              className="w-full mb-6 text-gray-600 hover:text-gray-800"
-            >
-              ← Back to LeadSeries
-            </Button>
 
             {/* Material Tabs */}
             <div className="mb-6">
@@ -197,7 +616,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 <Button
                   variant={activeTab === 'plain' ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => setActiveTab('plain')}
+                  onClick={() => handleMaterialTypeChange('plain')}
                   className="text-xs h-8"
                 >
                   Plain
@@ -205,7 +624,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 <Button
                   variant={activeTab === 'metallic' ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => setActiveTab('metallic')}
+                  onClick={() => handleMaterialTypeChange('metallic')}
                   className="text-xs h-8"
                 >
                   Metallic
@@ -213,7 +632,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 <Button
                   variant={activeTab === 'matte' ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => setActiveTab('matte')}
+                  onClick={() => handleMaterialTypeChange('matte')}
                   className="text-xs h-8"
                 >
                   Matte
@@ -221,63 +640,94 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 <Button
                   variant={activeTab === 'fluorescent' ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => setActiveTab('fluorescent')}
+                  onClick={() => handleMaterialTypeChange('fluorescent')}
                   className="text-xs h-8"
                 >
                   Fluorescent
                 </Button>
+              </div>
+              
+              {/* Material Description */}
+              <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                <h4 className="font-medium text-sm text-gray-800 mb-1">
+                  {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Material
+                </h4>
+                <p className="text-xs text-gray-600">
+                  {activeTab === 'plain' && 'Classic leather finish with natural texture and durability'}
+                  {activeTab === 'metallic' && 'Shiny metallic finish with reflective properties and premium look'}
+                  {activeTab === 'matte' && 'Smooth matte finish with reduced glare and sophisticated appearance'}
+                  {activeTab === 'fluorescent' && 'Vibrant neon finish with glow effects and high visibility'}
+                </p>
               </div>
             </div>
 
             {/* Color Selection */}
             <div className="mb-6">
               <h3 className="font-semibold text-gray-800 mb-3">Color Selection</h3>
-              <div className="grid grid-cols-6 gap-2">
-                {[
-                  '#1E40AF', '#059669', '#DC2626', '#9CA3AF', '#F59E0B', '#CD7F32',
-                  '#0EA5E9', '#7C3AED', '#EF4444', '#8B5CF6', '#B91C1C', '#64748B',
-                  '#10B981', '#1F2937', '#3B82F6', '#6B7280', '#7C2D12', '#374151'
-                ].map((color, index) => (
-                  <button
-                    key={index}
-                    className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
-                      customization.leatherColor === color 
-                        ? 'ring-2 ring-blue-500 scale-110' 
-                        : 'hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: color }}
-                    onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
-                  />
-                ))}
+              <div className="space-y-3">
+                {/* Primary Colors */}
+                <div>
+                  <h5 className="text-xs font-medium text-gray-600 mb-2">Primary Colors</h5>
+                  <div className="grid grid-cols-6 gap-2">
+                    {currentColorPalette.primary.map((color, index) => (
+                      <button
+                        key={`primary-${index}`}
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
+                          customization.leatherColor === color 
+                            ? 'ring-2 ring-blue-500 scale-110' 
+                            : 'hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
+                        title={color}
+                      />
+                    ))}
+                  </div>
+                </div>
+                
+                {/* Secondary Colors */}
+                <div>
+                  <h5 className="text-xs font-medium text-gray-600 mb-2">Secondary Colors</h5>
+                  <div className="grid grid-cols-6 gap-2">
+                    {currentColorPalette.secondary.map((color, index) => (
+                      <button
+                        key={`secondary-${index}`}
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
+                          customization.leatherColor === color 
+                            ? 'ring-2 ring-blue-500 scale-110' 
+                            : 'hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
+                        title={color}
+                      />
+                    ))}
+                  </div>
+                </div>
+                
+                {/* Accent Colors */}
+                <div>
+                  <h5 className="text-xs font-medium text-gray-600 mb-2">Accent Colors</h5>
+                  <div className="grid grid-cols-6 gap-2">
+                    {currentColorPalette.accent.map((color, index) => (
+                      <button
+                        key={`accent-${index}`}
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${
+                          customization.leatherColor === color 
+                            ? 'ring-2 ring-blue-500 scale-110' 
+                            : 'hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
+                        title={color}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Hand Selection */}
-            <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3">Hand Selection</h3>
-              <div className="flex items-center justify-center gap-3">
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="p-2"
-                  onClick={() => handleHandChange('left')}
-                >
-                  <span className="text-blue-500 text-sm">←</span>
-                </Button>
-                <div className="w-16 h-16 bg-blue-100 rounded-lg border-2 border-blue-300 flex items-center justify-center">
-                  <div className="w-10 h-8 bg-blue-500 rounded-sm"></div>
-                </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="p-2"
-                  onClick={() => handleHandChange('right')}
-                >
-                  <span className="text-blue-500 text-sm">→</span>
-                </Button>
-              </div>
-              <p className="text-center text-sm text-gray-600 mt-2">{selectedHand === 'right' ? 'Right' : 'Left'} Hand</p>
-            </div>
+
           </div>
         </div>
 
@@ -326,8 +776,8 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 customization={customization}
                 onMeshesLoaded={handleMeshesLoaded}
                 onError={handleModelError}
+                rendererRef={rendererRef}
               />
-              <ScreenshotHandler onScreenshot={handleScreenshotTaken} />
             </Suspense>
 
             <OrbitControls
@@ -347,37 +797,27 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
 
         {/* Right Column - Actions & Pricing */}
-        <div className="col-span-3 bg-white border-l border-gray-200 overflow-y-auto">
+        <div className="col-span-3 overflow-y-auto">
           <div className="p-6">
             {/* Screenshot Section */}
             <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3">Screenshot</h3>
-              <div className="bg-gray-100 rounded-lg p-4 border-2 border-dashed border-gray-300">
-                {screenshot ? (
-                  <img src={screenshot} alt="Screenshot" className="w-full h-32 object-cover rounded" />
-                ) : (
-                  <div className="w-full h-32 bg-gray-200 rounded flex items-center justify-center">
-                    <Camera className="w-8 h-8 text-gray-400" />
-                  </div>
-                )}
-                <Button className="w-full mt-3" variant="outline" onClick={handleTakeScreenshot}>
-                  <Camera className="w-4 h-4 mr-2" />
-                  {screenshot ? 'Take New Screenshot' : 'Take Screenshot'}
-                </Button>
-              </div>
-            </div>
-
-            {/* Rotate Animation */}
-            <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3">Animation</h3>
-              <Button 
-                className="w-full" 
-                variant={isAutoRotating ? 'default' : 'outline'}
-                onClick={handleAutoRotate}
-              >
-                <RotateCcw className="w-4 h-4 mr-2" />
-                {isAutoRotating ? 'Stop Rotation' : 'Auto Rotate'}
-              </Button>
+              <h3 className="font-semibold text-gray-800 mb-3">Screenshots</h3>
+              
+              {screenshots.length > 0 && (
+                <ScreenshotPreview
+                  screenshots={screenshots}
+                  onDelete={handleDeleteScreenshot}
+                  onDownload={(screenshot) => {
+                    const link = document.createElement('a')
+                    link.download = `${screenshot.name}.png`
+                    link.href = screenshot.dataUrl
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+                  }}
+                  onClear={handleClearScreenshots}
+                />
+              )}
             </div>
 
             {/* Pricing Section */}
@@ -430,23 +870,30 @@ function Model({
   customization,
   onMeshesLoaded,
   onError,
+  rendererRef,
 }: {
   url: string
   customization: GloveCustomization
   onMeshesLoaded: (meshes: MeshInfo[]) => void
   onError?: (error: Error) => void
+  rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>
 }) {
   const gltf = useGLTF(url)
   const { scene } = gltf
   const modelRef = useRef<THREE.Group>(null)
   const { camera } = useThree()
+  const [materialUpdateProgress, setMaterialUpdateProgress] = useState(0)
+  
+  // Set up renderer ref
+  useRendererRef(rendererRef)
   
   const materialUpdates = useMemo(() => ({
     leatherColor: customization.leatherColor,
     laceColor: customization.laceColor,
     logoColor: customization.logoColor,
     topColor: customization.topColor || "#CD7F32",
-  }), [customization.leatherColor, customization.laceColor, customization.logoColor, customization.topColor])
+    materialType: customization.materialType
+  }), [customization.leatherColor, customization.laceColor, customization.logoColor, customization.topColor, customization.materialType])
 
   useEffect(() => {
     if (modelRef.current && scene) {
@@ -471,35 +918,22 @@ function Model({
     }
   }, [scene, camera, onError])
 
+  // Optimized material application with progress tracking
   useEffect(() => {
+    if (!scene) return
+
     try {
       const meshes: MeshInfo[] = []
-
+      
+      // Collect mesh info first (lightweight operation)
       scene.traverse((child: any) => {
         if (child.isMesh) {
-          const meshName = child.name.toLowerCase()
-          
-          // Apply colors to match the black/white/copper design
-          if (meshName.includes("palm") || meshName.includes("back") || meshName.includes("cuff") || meshName.includes("wrist")) {
-            // Copper/brown color for the palm back
-            child.material.color.set("#CD7F32")
-          } else if (meshName.includes("thumb") || meshName.includes("side") || meshName.includes("white")) {
-            // White color for the thumb side
-            child.material.color.set("#FFFFFF")
-          } else if (meshName.includes("front") || meshName.includes("main") || meshName.includes("black")) {
-            // Black color for the front/main area
-            child.material.color.set("#000000")
-          } else if (meshName.includes("lace") || meshName.includes("string")) {
-            // White laces
-            child.material.color.set("#FFFFFF")
-          } else if (meshName.includes("logo") || meshName.includes("brand")) {
-            // White logo
-            child.material.color.set("#FFFFFF")
-          } else {
-            // Default to selected color
-            child.material.color.set(materialUpdates.leatherColor)
+          // Skip floor meshes
+          if (isFloorMesh(child.name)) {
+            child.visible = false
+            return
           }
-
+          
           meshes.push({
             name: child.name || `Mesh_${meshes.length + 1}`,
             type: child.geometry.type || "Unknown",
@@ -507,22 +941,47 @@ function Model({
             faces: child.geometry.index
               ? child.geometry.index.count / 3
               : child.geometry.attributes.position?.count / 3 || 0,
-            material: child.material.name || child.material.type || "Unknown",
+            material: `${materialUpdates.materialType}_${child.material.type}`,
             visible: child.visible,
             object: child,
           })
         }
       })
 
+      // Notify meshes loaded immediately
       onMeshesLoaded(meshes)
+
+      // Apply materials in batches with progress tracking
+      batchMaterialUpdates(
+        scene,
+        materialUpdates,
+        (progress) => {
+          setMaterialUpdateProgress(progress)
+        }
+      )
+
     } catch (error) {
       onError?.(error as Error)
     }
   }, [scene, materialUpdates, onMeshesLoaded, onError])
 
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      // Cleanup material cache when component unmounts
+      cleanupMaterialCache()
+    }
+  }, [])
+
   return (
     <group ref={modelRef}>
       <primitive object={scene} />
+      {/* Material update progress indicator */}
+      {materialUpdateProgress > 0 && materialUpdateProgress < 1 && (
+        <div className="absolute top-4 right-4 bg-black bg-opacity-75 text-white px-3 py-1 rounded text-sm">
+          Updating materials... {Math.round(materialUpdateProgress * 100)}%
+        </div>
+      )}
     </group>
   )
 }
