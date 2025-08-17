@@ -1070,107 +1070,149 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
 
             <div className="space-y-6">
-              {/* 3D Model Parts Thumbnails */}
+              {/* Select Color Section */}
               <div>
-                <h3 className="font-semibold text-gray-800 mb-3 text-lg">Model Parts</h3>
-                <div className="grid grid-cols-2 gap-4 max-h-96 overflow-y-auto">
+                <h3 className="font-semibold text-gray-800 mb-3 text-lg">Select Color</h3>
+                <div className="grid grid-cols-4 gap-3">
                   <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('attachment')}
-                  >
-                    <img src="/assets/thumbnails/glove-attachment.24be5f16.png" alt="Attachment" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Attachment</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('laces')}
-                  >
-                    <img src="/assets/thumbnails/glove-laces.52c88577.png" alt="Laces" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Laces</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('palm-out')}
-                  >
-                    <img src="/assets/thumbnails/glove-palm-out.9f1515d6.png" alt="Palm Out" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Palm Out</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('palm-sig')}
-                  >
-                    <img src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" alt="Palm Sig" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Palm Sig</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('palmback-sig')}
-                  >
-                    <img src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png" alt="Palmback Sig" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Palmback Sig</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
                     onClick={() => handlePartClick('palmback')}
                   >
-                    <img src="/assets/thumbnails/glove-palmback.441aa41e.png" alt="Palmback" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Palmback</p>
+                    <img src="/assets/thumbnails/glove-palmback.441aa41e.png" alt="Palm Back" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Palm Back</p>
                   </div>
                   <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('piping')}
-                  >
-                    <img src="/assets/thumbnails/glove-piping.36e3a4d1.png" alt="Piping" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Piping</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('stitches')}
-                  >
-                    <img src="/assets/thumbnails/glove-stitches.b9e91f24.png" alt="Stitches" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Stitches</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('thumb-sig')}
-                  >
-                    <img src="/assets/thumbnails/glove-thumb-sig.108aa3cd.png" alt="Thumb Sig" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Thumb Sig</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('thumb-in')}
-                  >
-                    <img src="/assets/thumbnails/glove-thumbin.9585aa5b.png" alt="Thumb In" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Thumb In</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('thumb-out')}
-                  >
-                    <img src="/assets/thumbnails/glove-thumbout.dda38abc.png" alt="Thumb Out" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Thumb Out</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('tstrip')}
-                  >
-                    <img src="/assets/thumbnails/glove-tstrip.019ebe28.png" alt="Tstrip" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Tstrip</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
-                    onClick={() => handlePartClick('wrist-sig')}
-                  >
-                    <img src="/assets/thumbnails/glove-wrist-sig.3bbdad4c.png" alt="Wrist Sig" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Wrist Sig</p>
-                  </div>
-                  <div
-                    className="bg-white border border-gray-200 rounded-lg p-4 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
                     onClick={() => handlePartClick('wristback')}
                   >
-                    <img src="/assets/thumbnails/glove-wristback.891641af.png" alt="Wristback" className="w-full h-24 object-cover rounded mb-3" />
-                    <p className="text-sm text-gray-700 font-medium">Wristback</p>
+                    <img src="/assets/thumbnails/glove-wristback.891641af.png" alt="Wrist Back" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Wrist Back</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('thumb-out')}
+                  >
+                    <img src="/assets/thumbnails/glove-thumbout.dda38abc.png" alt="Thumb Out" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Thumb Out</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('thumb-in')}
+                  >
+                    <img src="/assets/thumbnails/glove-thumbin.9585aa5b.png" alt="Thumb In" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Thumb In</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('tstrip')}
+                  >
+                    <img src="/assets/thumbnails/glove-tstrip.019ebe28.png" alt="Thumb Strip" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Thumb Strip</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('attachment')}
+                  >
+                    <img src="/assets/thumbnails/glove-attachment.24be5f16.png" alt="Thumb Attachment" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Thumb Attachment</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('palm-sig')}
+                  >
+                    <img src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" alt="Palm In" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Palm In</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('palm-out')}
+                  >
+                    <img src="/assets/thumbnails/glove-palm-out.9f1515d6.png" alt="Palm Out" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Palm Out</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('piping')}
+                  >
+                    <img src="/assets/thumbnails/glove-piping.36e3a4d1.png" alt="Piping" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Piping</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('stitches')}
+                  >
+                    <img src="/assets/thumbnails/glove-stitches.b9e91f24.png" alt="Stitches" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Stitches</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('laces')}
+                  >
+                    <img src="/assets/thumbnails/glove-laces.52c88577.png" alt="Laces" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Laces</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Select Logos Section */}
+              <div>
+                <h3 className="font-semibold text-gray-800 mb-3 text-lg">Select Logos</h3>
+                <div className="grid grid-cols-4 gap-3">
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('palmback')}
+                  >
+                    <img src="/assets/thumbnails/glove-palmback.441aa41e.png" alt="Palm Back" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Palm Back</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('wristback')}
+                  >
+                    <img src="/assets/thumbnails/glove-wristback.891641af.png" alt="Wrist Back" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Wrist Back</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('thumb-out')}
+                  >
+                    <img src="/assets/thumbnails/glove-thumbout.dda38abc.png" alt="Thumb" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Thumb</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Select Signature Section */}
+              <div>
+                <h3 className="font-semibold text-gray-800 mb-3 text-lg">Select Signature</h3>
+                <div className="grid grid-cols-4 gap-3 max-h-48 overflow-y-auto">
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('palm-sig')}
+                  >
+                    <img src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" alt="Palm Signature" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Palm Signature</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('palmback-sig')}
+                  >
+                    <img src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png" alt="Palmback Signature" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Palmback Signature</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('thumb-sig')}
+                  >
+                    <img src="/assets/thumbnails/glove-thumb-sig.108aa3cd.png" alt="Thumb Signature" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Thumb Signature</p>
+                  </div>
+                  <div
+                    className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:shadow-md transition-shadow cursor-pointer hover:border-blue-400"
+                    onClick={() => handlePartClick('wrist-sig')}
+                  >
+                    <img src="/assets/thumbnails/glove-wrist-sig.3bbdad4c.png" alt="Wrist Signature" className="w-full h-20 object-cover rounded mb-2" />
+                    <p className="text-xs text-gray-700 font-medium">Wrist Signature</p>
                   </div>
                 </div>
               </div>
