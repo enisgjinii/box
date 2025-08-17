@@ -44,22 +44,22 @@ interface GloveCustomization {
 
 export function Customizer({ preset }: { preset: string | null }) {
   const [customization, setCustomization] = useState<GloveCustomization>({
-    blackColor: "#000000",
-    p4Color: "#000000",
-    wristBackColor: "#000000",
-    tstripColor: "#000000",
-    palmColor: "#000000",
-    connectColor: "#000000",
-    thumbinColor: "#000000",
-    thumboutColor: "#000000",
-    pipingColor: "#000000",
+    blackColor: "#ffffff",
+    p4Color: "#ffffff",
+    wristBackColor: "#ffffff",
+    tstripColor: "#ffffff",
+    palmColor: "#ffffff",
+    connectColor: "#ffffff",
+    thumbinColor: "#ffffff",
+    thumboutColor: "#ffffff",
+    pipingColor: "#ffffff",
     laceColor: "#ffffff",
-    p3Color: "#000000",
-    p6Color: "#000000",
-    p1Color: "#000000",
-    p5Color: "#000000",
-    palmbackColor: "#000000",
-    stitchesColor: "#000000",
+    p3Color: "#ffffff",
+    p6Color: "#ffffff",
+    p1Color: "#ffffff",
+    p5Color: "#ffffff",
+    palmbackColor: "#ffffff",
+    stitchesColor: "#ffffff",
     logoColor: "#ffffff",
     logoText: "",
     logoPosition: { x: 0, y: 0, z: 0 },
@@ -109,6 +109,27 @@ export function Customizer({ preset }: { preset: string | null }) {
         p5Color: "#000000",
         palmbackColor: "#000000",
         stitchesColor: "#000000",
+      }));
+    } else {
+      // Default to all white when no preset is selected
+      setCustomization(prev => ({
+        ...prev,
+        blackColor: "#ffffff",
+        p4Color: "#ffffff",
+        wristBackColor: "#ffffff",
+        tstripColor: "#ffffff",
+        palmColor: "#ffffff",
+        connectColor: "#ffffff",
+        thumbinColor: "#ffffff",
+        thumboutColor: "#ffffff",
+        pipingColor: "#ffffff",
+        laceColor: "#ffffff",
+        p3Color: "#ffffff",
+        p6Color: "#ffffff",
+        p1Color: "#ffffff",
+        p5Color: "#ffffff",
+        palmbackColor: "#ffffff",
+        stitchesColor: "#ffffff",
       }));
     }
   }, [preset]);
@@ -528,11 +549,8 @@ function Model({
           child.material.color.set(colorMapping[meshName])
         } else {
           console.log(`No color mapping found for mesh: ${meshName}`)
-          // Special handling for palmback and p1 to ensure they're black
-          if (meshName === 'palmback' || meshName === 'p1') {
-            console.log(`Forcing black color for ${meshName}`)
-            child.material.color.set('#000000')
-          }
+          // Default to white for unmapped meshes
+          child.material.color.set('#ffffff')
         }
 
         meshes.push({

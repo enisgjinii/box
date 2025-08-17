@@ -33,13 +33,26 @@ interface MeshInfo {
 }
 
 interface GloveCustomization {
-  leatherColor: string
+  blackColor: string
+  p4Color: string
+  wristBackColor: string
+  tstripColor: string
+  palmColor: string
+  connectColor: string
+  thumbinColor: string
+  thumboutColor: string
+  pipingColor: string
   laceColor: string
+  p3Color: string
+  p6Color: string
+  p1Color: string
+  p5Color: string
+  palmbackColor: string
+  stitchesColor: string
   logoColor: string
   logoText: string
   logoPosition: { x: number; y: number; z: number }
   logoScale: number
-  topColor?: string
   materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent'
 }
 
@@ -416,25 +429,50 @@ function batchMaterialUpdates(
         let emissiveColor = undefined
         let emissiveIntensity = undefined
 
-        // Only apply custom materials to the selected part's meshes
-        if (isSelectedPartMesh) {
-          color = materialUpdates.leatherColor
+        // Get the color for this specific part based on mesh name
+        let partColor = "#FFFFFF" // Default white
+        
+        if (meshName.includes("black")) {
+          partColor = materialUpdates.blackColor
+        } else if (meshName.includes("p4")) {
+          partColor = materialUpdates.p4Color
+        } else if (meshName.includes("wrist") && meshName.includes("back")) {
+          partColor = materialUpdates.wristBackColor
+        } else if (meshName.includes("tstrip")) {
+          partColor = materialUpdates.tstripColor
+        } else if (meshName.includes("palm") && !meshName.includes("back")) {
+          partColor = materialUpdates.palmColor
+        } else if (meshName.includes("connect")) {
+          partColor = materialUpdates.connectColor
+        } else if (meshName.includes("thumbin")) {
+          partColor = materialUpdates.thumbinColor
+        } else if (meshName.includes("thumbout")) {
+          partColor = materialUpdates.thumboutColor
+        } else if (meshName.includes("piping")) {
+          partColor = materialUpdates.pipingColor
+        } else if (meshName.includes("lace")) {
+          partColor = materialUpdates.laceColor
+        } else if (meshName.includes("p3")) {
+          partColor = materialUpdates.p3Color
+        } else if (meshName.includes("p6")) {
+          partColor = materialUpdates.p6Color
+        } else if (meshName.includes("p1")) {
+          partColor = materialUpdates.p1Color
+        } else if (meshName.includes("p5")) {
+          partColor = materialUpdates.p5Color
+        } else if (meshName.includes("palm") && meshName.includes("back")) {
+          partColor = materialUpdates.palmbackColor
+        } else if (meshName.includes("stitch")) {
+          partColor = materialUpdates.stitchesColor
+        }
+        
+        color = partColor
 
-          // Apply fluorescent effects if needed
-          if (materialUpdates.materialType === 'fluorescent') {
-            isEmissive = true
-            emissiveColor = color
-            emissiveIntensity = 0.3
-          }
-        } else {
-          // For non-selected parts, keep default appearance
-          // Only palm back, p1, tstrip, and piping should be black
-          if ((meshName.includes("palm") && meshName.includes("back")) || meshName.includes("p1") || meshName.includes("tstrip") || meshName.includes("piping")) {
-            color = "#000000"
-          } else {
-            // Everything else is white
-            color = "#FFFFFF"
-          }
+        // Apply fluorescent effects if needed
+        if (materialUpdates.materialType === 'fluorescent') {
+          isEmissive = true
+          emissiveColor = color
+          emissiveIntensity = 0.3
         }
 
         // Apply fluorescent effects if needed
@@ -510,19 +548,111 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const [customization, setCustomization] = useState<GloveCustomization>({
-    leatherColor: "#CD7F32", // Copper/brown color for palm back
-    laceColor: "#FFFFFF", // White laces
-    logoColor: "#FFFFFF", // White logo
+    blackColor: "#ffffff",
+    p4Color: "#ffffff",
+    wristBackColor: "#ffffff",
+    tstripColor: "#ffffff",
+    palmColor: "#ffffff",
+    connectColor: "#ffffff",
+    thumbinColor: "#ffffff",
+    thumboutColor: "#ffffff",
+    pipingColor: "#ffffff",
+    laceColor: "#ffffff",
+    p3Color: "#ffffff",
+    p6Color: "#ffffff",
+    p1Color: "#ffffff",
+    p5Color: "#ffffff",
+    palmbackColor: "#ffffff",
+    stitchesColor: "#ffffff",
+    logoColor: "#ffffff",
     logoText: "SPARTACUS",
     logoPosition: { x: 0, y: 0.5, z: 0.8 },
     logoScale: 1,
-    topColor: "#CD7F32", // Copper top color
     materialType: 'plain'
   });
 
   // Get current material configuration
   const currentMaterialConfig = MATERIAL_CONFIGS[activeTab];
   const currentColorPalette = currentMaterialConfig.colors;
+
+  // Helper function to get the current part's color
+  const getCurrentPartColor = () => {
+    switch (selectedPart) {
+      case 'black': return customization.blackColor;
+      case 'p4': return customization.p4Color;
+      case 'wristback': return customization.wristBackColor;
+      case 'tstrip': return customization.tstripColor;
+      case 'palm': return customization.palmColor;
+      case 'connect': return customization.connectColor;
+      case 'thumbin': return customization.thumbinColor;
+      case 'thumbout': return customization.thumboutColor;
+      case 'piping': return customization.pipingColor;
+      case 'lace': return customization.laceColor;
+      case 'p3': return customization.p3Color;
+      case 'p6': return customization.p6Color;
+      case 'p1': return customization.p1Color;
+      case 'p5': return customization.p5Color;
+      case 'palmback': return customization.palmbackColor;
+      case 'stitches': return customization.stitchesColor;
+      default: return customization.palmbackColor;
+    }
+  };
+
+  // Helper function to update the current part's color
+  const updateCurrentPartColor = (color: string) => {
+    switch (selectedPart) {
+      case 'black': 
+        setCustomization(prev => ({ ...prev, blackColor: color }));
+        break;
+      case 'p4': 
+        setCustomization(prev => ({ ...prev, p4Color: color }));
+        break;
+      case 'wristback': 
+        setCustomization(prev => ({ ...prev, wristBackColor: color }));
+        break;
+      case 'tstrip': 
+        setCustomization(prev => ({ ...prev, tstripColor: color }));
+        break;
+      case 'palm': 
+        setCustomization(prev => ({ ...prev, palmColor: color }));
+        break;
+      case 'connect': 
+        setCustomization(prev => ({ ...prev, connectColor: color }));
+        break;
+      case 'thumbin': 
+        setCustomization(prev => ({ ...prev, thumbinColor: color }));
+        break;
+      case 'thumbout': 
+        setCustomization(prev => ({ ...prev, thumboutColor: color }));
+        break;
+      case 'piping': 
+        setCustomization(prev => ({ ...prev, pipingColor: color }));
+        break;
+      case 'lace': 
+        setCustomization(prev => ({ ...prev, laceColor: color }));
+        break;
+      case 'p3': 
+        setCustomization(prev => ({ ...prev, p3Color: color }));
+        break;
+      case 'p6': 
+        setCustomization(prev => ({ ...prev, p6Color: color }));
+        break;
+      case 'p1': 
+        setCustomization(prev => ({ ...prev, p1Color: color }));
+        break;
+      case 'p5': 
+        setCustomization(prev => ({ ...prev, p5Color: color }));
+        break;
+      case 'palmback': 
+        setCustomization(prev => ({ ...prev, palmbackColor: color }));
+        break;
+      case 'stitches': 
+        setCustomization(prev => ({ ...prev, stitchesColor: color }));
+        break;
+      default:
+        setCustomization(prev => ({ ...prev, palmbackColor: color }));
+    }
+  };
 
   const handleMeshesLoaded = useCallback((loadedMeshes: MeshInfo[]) => {
     setMeshes(loadedMeshes);
@@ -819,12 +949,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     {currentColorPalette.primary.map((color, index) => (
                       <button
                         key={`primary-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${customization.leatherColor === color
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${getCurrentPartColor() === color
                           ? 'ring-2 ring-blue-500 scale-110'
                           : 'hover:scale-105'
                           }`}
                         style={{ backgroundColor: color }}
-                        onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
+                        onClick={() => updateCurrentPartColor(color)}
                         title={color}
                       />
                     ))}
@@ -838,12 +968,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     {currentColorPalette.secondary.map((color, index) => (
                       <button
                         key={`secondary-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${customization.leatherColor === color
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${getCurrentPartColor() === color
                           ? 'ring-2 ring-blue-500 scale-110'
                           : 'hover:scale-105'
                           }`}
                         style={{ backgroundColor: color }}
-                        onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
+                        onClick={() => updateCurrentPartColor(color)}
                         title={color}
                       />
                     ))}
@@ -857,12 +987,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     {currentColorPalette.accent.map((color, index) => (
                       <button
                         key={`accent-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${customization.leatherColor === color
+                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${getCurrentPartColor() === color
                           ? 'ring-2 ring-blue-500 scale-110'
                           : 'hover:scale-105'
                           }`}
                         style={{ backgroundColor: color }}
-                        onClick={() => setCustomization(prev => ({ ...prev, leatherColor: color }))}
+                        onClick={() => updateCurrentPartColor(color)}
                         title={color}
                       />
                     ))}
@@ -1279,13 +1409,11 @@ function Model({
   useRendererRef(rendererRef)
 
   const materialUpdates = useMemo(() => ({
-    leatherColor: customization.leatherColor,
-    laceColor: customization.laceColor,
-    logoColor: customization.logoColor,
-    topColor: customization.topColor || "#CD7F32",
+    ...customization,
     materialType: customization.materialType,
-    selectedPart: selectedPart
-  }), [customization.leatherColor, customization.laceColor, customization.logoColor, customization.topColor, customization.materialType, selectedPart])
+    selectedPart: selectedPart,
+    isMeshForSelectedPart: isMeshForSelectedPart
+  }), [customization, customization.materialType, selectedPart])
 
   useEffect(() => {
     if (modelRef.current && scene) {
@@ -1344,6 +1472,7 @@ function Model({
       onMeshesLoaded(meshes)
 
       // Apply materials in batches with progress tracking
+      console.log('Applying material updates:', materialUpdates)
       batchMaterialUpdates(
         scene,
         { ...materialUpdates, isMeshForSelectedPart },
