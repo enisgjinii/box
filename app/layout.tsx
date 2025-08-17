@@ -75,11 +75,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link href="https://fonts.googleapis.com/css2?family=Freeman&display=swap" rel="stylesheet" />
         <meta name="theme-color" content="#dc2626" />
         <style>{`
 html {
-  font-family: ${GeistSans.style.fontFamily};
-  --font-sans: ${GeistSans.variable};
+  font-family: 'Freeman', ${GeistSans.style.fontFamily};
+  --font-sans: 'Freeman', ${GeistSans.variable};
   --font-mono: ${GeistMono.variable};
 }
         `}</style>

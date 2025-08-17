@@ -3,6 +3,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Freeman Font */
+@import url('https://fonts.googleapis.com/css2?family=Freeman&display=swap');
+
 /* Animations */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
@@ -176,5 +179,11 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: 'Freeman', sans-serif;
+  }
+  
+  /* Apply Freeman font to all text elements */
+  h1, h2, h3, h4, h5, h6, p, span, div, button, input, textarea, label {
+    font-family: 'Freeman', sans-serif;
   }
 }
