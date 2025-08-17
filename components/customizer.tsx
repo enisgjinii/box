@@ -20,8 +20,22 @@ interface MeshInfo {
 }
 
 interface GloveCustomization {
-  leatherColor: string
+  blackColor: string
+  p4Color: string
+  wristBackColor: string
+  tstripColor: string
+  palmColor: string
+  connectColor: string
+  thumbinColor: string
+  thumboutColor: string
+  pipingColor: string
   laceColor: string
+  p3Color: string
+  p6Color: string
+  p1Color: string
+  p5Color: string
+  palmbackColor: string
+  stitchesColor: string
   logoColor: string
   logoText: string
   logoPosition: { x: number; y: number; z: number }
@@ -30,27 +44,71 @@ interface GloveCustomization {
 
 export function Customizer({ preset }: { preset: string | null }) {
   const [customization, setCustomization] = useState<GloveCustomization>({
-    leatherColor: "#000000",
+    blackColor: "#000000",
+    p4Color: "#000000",
+    wristBackColor: "#000000",
+    tstripColor: "#000000",
+    palmColor: "#000000",
+    connectColor: "#000000",
+    thumbinColor: "#000000",
+    thumboutColor: "#000000",
+    pipingColor: "#000000",
     laceColor: "#ffffff",
+    p3Color: "#000000",
+    p6Color: "#000000",
+    p1Color: "#000000",
+    p5Color: "#000000",
+    palmbackColor: "#000000",
+    stitchesColor: "#000000",
     logoColor: "#ffffff",
     logoText: "",
     logoPosition: { x: 0, y: 0, z: 0 },
     logoScale: 1,
   });
 
+  const [activeColor, setActiveColor] = useState<string | null>(null);
+
   // Initialize customization based on preset
   useEffect(() => {
     if (preset === 'black-and-white') {
       setCustomization(prev => ({
         ...prev,
-        leatherColor: "#000000",
+        blackColor: "#000000",
+        p4Color: "#000000",
+        wristBackColor: "#000000",
+        tstripColor: "#000000",
+        palmColor: "#000000",
+        connectColor: "#000000",
+        thumbinColor: "#000000",
+        thumboutColor: "#000000",
+        pipingColor: "#000000",
         laceColor: "#ffffff",
+        p3Color: "#000000",
+        p6Color: "#000000",
+        p1Color: "#000000",
+        p5Color: "#000000",
+        palmbackColor: "#000000",
+        stitchesColor: "#000000",
       }));
     } else if (preset === 'leaders-theme') {
       setCustomization(prev => ({
         ...prev,
-        leatherColor: "#000000",
+        blackColor: "#000000",
+        p4Color: "#000000",
+        wristBackColor: "#000000",
+        tstripColor: "#000000",
+        palmColor: "#000000",
+        connectColor: "#000000",
+        thumbinColor: "#000000",
+        thumboutColor: "#000000",
+        pipingColor: "#000000",
         laceColor: "#ff0000",
+        p3Color: "#000000",
+        p6Color: "#000000",
+        p1Color: "#000000",
+        p5Color: "#000000",
+        palmbackColor: "#000000",
+        stitchesColor: "#000000",
       }));
     }
   }, [preset]);
@@ -59,11 +117,14 @@ export function Customizer({ preset }: { preset: string | null }) {
     <div className="grid grid-cols-1 lg:grid-cols-[1fr,400px] gap-8">
       <div className="relative aspect-square bg-muted/30 rounded-lg overflow-hidden">
         <Canvas>
-          <Model
-            url="/assets/3d/lead-series-lace-up-x1.5b8af14d.glb"
-            customization={customization}
-            onMeshesLoaded={(meshes) => console.log('Meshes loaded:', meshes)}
-          />
+                     <Model
+             url="/assets/3d/lead-series-lace-up-x1.5b8af14d.glb"
+             customization={customization}
+             onMeshesLoaded={(meshes) => {
+               console.log('Meshes loaded:', meshes);
+               console.log('Available mesh names:', meshes.map(m => m.name));
+             }}
+           />
           <Environment preset="studio" />
           <OrbitControls />
         </Canvas>
@@ -88,27 +149,229 @@ export function Customizer({ preset }: { preset: string | null }) {
 
           <TabsContent value="colors" className="space-y-4">
             <div className="space-y-2">
-              <Label>Leather Color</Label>
+              <Label className={activeColor === 'black' ? 'text-blue-600 font-semibold' : ''}>
+                Black {activeColor === 'black' && '✓'}
+              </Label>
               <Input
                 type="color"
-                value={customization.leatherColor}
+                value={customization.blackColor}
+                onChange={(e) => {
+                  setCustomization((prev) => ({
+                    ...prev,
+                    blackColor: e.target.value,
+                  }));
+                  setActiveColor('black');
+                }}
+                onFocus={() => setActiveColor('black')}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>P4</Label>
+              <Input
+                type="color"
+                value={customization.p4Color}
                 onChange={(e) =>
                   setCustomization((prev) => ({
                     ...prev,
-                    leatherColor: e.target.value,
+                    p4Color: e.target.value,
                   }))
                 }
               />
             </div>
             <div className="space-y-2">
-              <Label>Lace Color</Label>
+              <Label className={activeColor === 'wristback' ? 'text-blue-600 font-semibold' : ''}>
+                Wrist Back {activeColor === 'wristback' && '✓'}
+              </Label>
               <Input
                 type="color"
-                value={customization.laceColor}
+                value={customization.wristBackColor}
+                onChange={(e) => {
+                  setCustomization((prev) => ({
+                    ...prev,
+                    wristBackColor: e.target.value,
+                  }));
+                  setActiveColor('wristback');
+                }}
+                onFocus={() => setActiveColor('wristback')}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>T-Strip</Label>
+              <Input
+                type="color"
+                value={customization.tstripColor}
                 onChange={(e) =>
                   setCustomization((prev) => ({
                     ...prev,
+                    tstripColor: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Palm</Label>
+              <Input
+                type="color"
+                value={customization.palmColor}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    palmColor: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Connect</Label>
+              <Input
+                type="color"
+                value={customization.connectColor}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    connectColor: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Thumb In</Label>
+              <Input
+                type="color"
+                value={customization.thumbinColor}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    thumbinColor: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Thumb Out</Label>
+              <Input
+                type="color"
+                value={customization.thumboutColor}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    thumboutColor: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Piping</Label>
+              <Input
+                type="color"
+                value={customization.pipingColor}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    pipingColor: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className={activeColor === 'lace' ? 'text-blue-600 font-semibold' : ''}>
+                Lace {activeColor === 'lace' && '✓'}
+              </Label>
+              <Input
+                type="color"
+                value={customization.laceColor}
+                onChange={(e) => {
+                  setCustomization((prev) => ({
+                    ...prev,
                     laceColor: e.target.value,
+                  }));
+                  setActiveColor('lace');
+                }}
+                onFocus={() => setActiveColor('lace')}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>P3</Label>
+              <Input
+                type="color"
+                value={customization.p3Color}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    p3Color: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>P6</Label>
+              <Input
+                type="color"
+                value={customization.p6Color}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    p6Color: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className={activeColor === 'p1' ? 'text-blue-600 font-semibold' : ''}>
+                P1 {activeColor === 'p1' && '✓'}
+              </Label>
+              <Input
+                type="color"
+                value={customization.p1Color}
+                onChange={(e) => {
+                  setCustomization((prev) => ({
+                    ...prev,
+                    p1Color: e.target.value,
+                  }));
+                  setActiveColor('p1');
+                }}
+                onFocus={() => setActiveColor('p1')}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>P5</Label>
+              <Input
+                type="color"
+                value={customization.p5Color}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    p5Color: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className={activeColor === 'palmback' ? 'text-blue-600 font-semibold' : ''}>
+                Palm Back {activeColor === 'palmback' && '✓'}
+              </Label>
+              <Input
+                type="color"
+                value={customization.palmbackColor}
+                onChange={(e) => {
+                  setCustomization((prev) => ({
+                    ...prev,
+                    palmbackColor: e.target.value,
+                  }));
+                  setActiveColor('palmback');
+                }}
+                onFocus={() => setActiveColor('palmback')}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Stitches</Label>
+              <Input
+                type="color"
+                value={customization.stitchesColor}
+                onChange={(e) =>
+                  setCustomization((prev) => ({
+                    ...prev,
+                    stitchesColor: e.target.value,
                   }))
                 }
               />
@@ -171,10 +434,42 @@ function Model({
   const [selectedPosition, setSelectedPosition] = useState<string | null>(null)
   
   const materialUpdates = useMemo(() => ({
-    leatherColor: customization.leatherColor,
+    blackColor: customization.blackColor,
+    p4Color: customization.p4Color,
+    wristBackColor: customization.wristBackColor,
+    tstripColor: customization.tstripColor,
+    palmColor: customization.palmColor,
+    connectColor: customization.connectColor,
+    thumbinColor: customization.thumbinColor,
+    thumboutColor: customization.thumboutColor,
+    pipingColor: customization.pipingColor,
     laceColor: customization.laceColor,
+    p3Color: customization.p3Color,
+    p6Color: customization.p6Color,
+    p1Color: customization.p1Color,
+    p5Color: customization.p5Color,
+    palmbackColor: customization.palmbackColor,
+    stitchesColor: customization.stitchesColor,
     logoColor: customization.logoColor,
-  }), [customization.leatherColor, customization.laceColor, customization.logoColor])
+  }), [
+    customization.blackColor,
+    customization.p4Color,
+    customization.wristBackColor,
+    customization.tstripColor,
+    customization.palmColor,
+    customization.connectColor,
+    customization.thumbinColor,
+    customization.thumboutColor,
+    customization.pipingColor,
+    customization.laceColor,
+    customization.p3Color,
+    customization.p6Color,
+    customization.p1Color,
+    customization.p5Color,
+    customization.palmbackColor,
+    customization.stitchesColor,
+    customization.logoColor,
+  ])
 
   useEffect(() => {
     if (modelRef.current && scene) {
@@ -205,10 +500,39 @@ function Model({
         }
 
         const meshName = child.name.toLowerCase()
-        if (meshName.includes("leather") || meshName.includes("body")) {
-          child.material.color.set(materialUpdates.leatherColor)
-        } else if (meshName.includes("lace") || meshName.includes("string")) {
-          child.material.color.set(materialUpdates.laceColor)
+        console.log('Processing mesh:', child.name, 'lowercase:', meshName)
+        
+        // Create a mapping object for cleaner code
+        const colorMapping: { [key: string]: string } = {
+          'black': materialUpdates.blackColor,
+          'p4': materialUpdates.p4Color,
+          'wristback': materialUpdates.wristBackColor,
+          'tstrip': materialUpdates.tstripColor,
+          'palm': materialUpdates.palmColor,
+          'connect': materialUpdates.connectColor,
+          'thumbin': materialUpdates.thumbinColor,
+          'thumbout': materialUpdates.thumboutColor,
+          'piping': materialUpdates.pipingColor,
+          'lace': materialUpdates.laceColor,
+          'p3': materialUpdates.p3Color,
+          'p6': materialUpdates.p6Color,
+          'p1': materialUpdates.p1Color,
+          'p5': materialUpdates.p5Color,
+          'palmback': materialUpdates.palmbackColor,
+          'stitches': materialUpdates.stitchesColor,
+        }
+
+        // Apply color if mesh name matches
+        if (colorMapping[meshName]) {
+          console.log(`Applying color ${colorMapping[meshName]} to mesh ${meshName}`)
+          child.material.color.set(colorMapping[meshName])
+        } else {
+          console.log(`No color mapping found for mesh: ${meshName}`)
+          // Special handling for palmback and p1 to ensure they're black
+          if (meshName === 'palmback' || meshName === 'p1') {
+            console.log(`Forcing black color for ${meshName}`)
+            child.material.color.set('#000000')
+          }
         }
 
         meshes.push({
