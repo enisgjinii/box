@@ -7,7 +7,11 @@ import './globals.css'
 // Loading component for Suspense
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen">
-    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+    <img 
+      src="/spartacus-logo.png" 
+      alt="Spartacus Boxing" 
+      className="h-32 w-32 animate-pulse"
+    />
   </div>
 );
 
@@ -59,10 +63,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.png', type: 'image/png' },
       { url: '/favicon.ico' },
     ],
-    shortcut: '/favicon.ico',
+    shortcut: '/favicon.png',
   },
   manifest: '/site.webmanifest',
 }

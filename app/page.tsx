@@ -233,12 +233,11 @@ function HomePage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center space-y-6">
-          <div className="relative">
-            <Loader2 className="h-16 w-16 animate-spin text-blue-600 mx-auto" />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-8 h-8 bg-blue-600 rounded-full animate-pulse"></div>
-            </div>
-          </div>
+          <img 
+            src="/spartacus-logo.png" 
+            alt="Spartacus Boxing" 
+            className="h-48 w-48 animate-pulse mx-auto"
+          />
           <div className="space-y-2">
             <h2 className="text-2xl font-bold text-gray-800">Preparing Your Customizer</h2>
             <p className="text-gray-600 max-w-md mx-auto">
@@ -246,9 +245,9 @@ function HomePage() {
             </p>
           </div>
           <div className="flex items-center justify-center space-x-2">
-            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce"></div>
-            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            <div className="w-2 h-2 bg-red-600 rounded-full animate-bounce"></div>
+            <div className="w-2 h-2 bg-red-600 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+            <div className="w-2 h-2 bg-red-600 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
           </div>
         </div>
       </div>
@@ -881,7 +880,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
-                <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
+                <img 
+                  src="/spartacus-logo.png" 
+                  alt="Spartacus Boxing" 
+                  className="h-32 w-32 animate-pulse"
+                />
                 <p className="text-gray-700 font-medium">Loading 3D model...</p>
               </div>
             </div>
@@ -1035,14 +1038,6 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
 
             <div className="space-y-6">
-              {/* Model Information */}
-              <div>
-                <h3 className="font-semibold text-gray-800 mb-3 text-lg">Model Information</h3>
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <p className="text-sm text-blue-800 font-mono font-medium">@glove-palmback.441aa41e (1).png</p>
-                </div>
-              </div>
-
               {/* Debug: Mesh List */}
               <div>
                 <div className="flex items-center justify-between mb-3">
