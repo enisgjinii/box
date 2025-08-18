@@ -1101,10 +1101,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             <div className="mb-6">
               <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Color Selection</h3>
               <div className="space-y-2">
-                {/* Primary Colors */}
-                <div>
-                  <h5 className={`text-xs font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Primary Colors</h5>
-                  <div className="grid grid-cols-6 sm:grid-cols-8 gap-1">
+                                 {/* Primary Colors */}
+                 <div>
+                   <div className="grid grid-cols-6 sm:grid-cols-8 gap-1">
                                          {currentColorPalette.primary.map((color, index) => (
                        <button
                          key={`primary-${index}`}
@@ -1508,10 +1507,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     <div className="mb-6">
                       <h3 className="font-semibold text-gray-800 mb-3">Color Selection</h3>
                       <div className="space-y-4">
-                        {/* Primary Colors */}
-                        <div>
-                          <h5 className="text-sm font-medium text-gray-600 mb-2">Primary Colors</h5>
-                          <div className="grid grid-cols-6 gap-3">
+                                                 {/* Primary Colors */}
+                         <div>
+                           <div className="grid grid-cols-6 gap-3">
                                                          {currentColorPalette.primary.map((color, index) => (
                                <button
                                  key={`primary-${index}`}
