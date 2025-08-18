@@ -8,8 +8,11 @@ import { OrbitControls, Environment, useGLTF, Preload } from "@react-three/drei"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { PresetSelector } from "@/components/preset-selector"
-import { Upload, Palette, Lightbulb, Layers, ImageIcon, Loader2, RotateCcw, Camera, ShoppingCart, Download, X, ZoomIn, ZoomOut, RefreshCw } from "lucide-react"
+import { Upload, Palette, Lightbulb, Layers, ImageIcon, Loader2, RotateCcw, Camera, ShoppingCart, Download, X, ZoomIn, ZoomOut, RefreshCw, Sun, Moon, Monitor, ChevronDown } from "lucide-react"
 import * as THREE from "three"
+
+// Theme types
+type Theme = 'light' | 'dark' | 'system'
 
 // Custom hook to access renderer and expose it via ref
 function useRendererRef(rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>) {
@@ -420,8 +423,13 @@ function batchMaterialUpdates(
       batch.forEach((child) => {
         const meshName = child.name.toLowerCase()
 
-        // Check if this mesh belongs to the selected part
-        const isSelectedPartMesh = materialUpdates.isMeshForSelectedPart ? materialUpdates.isMeshForSelectedPart(child.name) : false
+                 // Check if this mesh belongs to the selected part
+         const isSelectedPartMesh = materialUpdates.isMeshForSelectedPart ? materialUpdates.isMeshForSelectedPart(child.name) : false
+         
+         // Debug logging for palmback part
+         if (materialUpdates.selectedPart === 'palmback') {
+           console.log(`Mesh: ${child.name}, isSelectedPartMesh: ${isSelectedPartMesh}`)
+         }
 
         // Determine material properties based on mesh type
         let color = "#FFFFFF" // Default to white for entire model
@@ -432,39 +440,41 @@ function batchMaterialUpdates(
         // Get the color for this specific part based on mesh name
         let partColor = "#FFFFFF" // Default white
         
-        if (meshName.includes("black")) {
-          partColor = materialUpdates.blackColor
-        } else if (meshName.includes("p4")) {
-          partColor = materialUpdates.p4Color
-        } else if (meshName.includes("wrist") && meshName.includes("back")) {
-          partColor = materialUpdates.wristBackColor
-        } else if (meshName.includes("tstrip")) {
-          partColor = materialUpdates.tstripColor
-        } else if (meshName.includes("palm") && !meshName.includes("back")) {
-          partColor = materialUpdates.palmColor
-        } else if (meshName.includes("connect")) {
-          partColor = materialUpdates.connectColor
-        } else if (meshName.includes("thumbin")) {
-          partColor = materialUpdates.thumbinColor
-        } else if (meshName.includes("thumbout")) {
-          partColor = materialUpdates.thumboutColor
-        } else if (meshName.includes("piping")) {
-          partColor = materialUpdates.pipingColor
-        } else if (meshName.includes("lace")) {
-          partColor = materialUpdates.laceColor
-        } else if (meshName.includes("p3")) {
-          partColor = materialUpdates.p3Color
-        } else if (meshName.includes("p6")) {
-          partColor = materialUpdates.p6Color
-        } else if (meshName.includes("p1")) {
-          partColor = materialUpdates.p1Color
-        } else if (meshName.includes("p5")) {
-          partColor = materialUpdates.p5Color
-        } else if (meshName.includes("palm") && meshName.includes("back")) {
-          partColor = materialUpdates.palmbackColor
-        } else if (meshName.includes("stitch")) {
-          partColor = materialUpdates.stitchesColor
-        }
+                 // Always use individual part colors based on mesh name
+         if (meshName.includes("black")) {
+           partColor = materialUpdates.blackColor
+         } else if (meshName.includes("p4")) {
+           partColor = materialUpdates.p4Color
+         } else if (meshName.includes("wrist") && meshName.includes("back")) {
+           partColor = materialUpdates.wristBackColor
+         } else if (meshName.includes("tstrip")) {
+           partColor = materialUpdates.tstripColor
+         } else if (meshName.includes("palm") && !meshName.includes("back")) {
+           partColor = materialUpdates.palmColor
+         } else if (meshName.includes("connect")) {
+           partColor = materialUpdates.connectColor
+         } else if (meshName.includes("thumbin")) {
+           partColor = materialUpdates.thumbinColor
+         } else if (meshName.includes("thumbout")) {
+           partColor = materialUpdates.thumboutColor
+         } else if (meshName.includes("piping")) {
+           partColor = materialUpdates.pipingColor
+         } else if (meshName.includes("lace")) {
+           partColor = materialUpdates.laceColor
+         } else if (meshName.includes("p3")) {
+           partColor = materialUpdates.p3Color
+         } else if (meshName.includes("p6")) {
+           partColor = materialUpdates.p6Color
+         } else if (meshName.includes("p1")) {
+           partColor = materialUpdates.p1Color
+         } else if (meshName.includes("p5") || meshName.includes("palmback")) {
+           // Both p5 and palmback meshes use the same palmback color
+           partColor = materialUpdates.palmbackColor
+         } else if (meshName.includes("palm") && meshName.includes("back")) {
+           partColor = materialUpdates.palmbackColor
+         } else if (meshName.includes("stitch")) {
+           partColor = materialUpdates.stitchesColor
+         }
         
         color = partColor
 
@@ -489,7 +499,7 @@ function batchMaterialUpdates(
 
         // Create or get cached material
         const material = createOptimizedMaterial(
-          isSelectedPartMesh ? materialUpdates.materialType : 'plain',
+          materialUpdates.materialType, // Always use current material type
           color,
           isEmissive,
           emissiveColor,
@@ -548,6 +558,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const [mobileActiveTab, setMobileActiveTab] = useState<'customize' | 'screenshots' | 'pricing' | null>(null);
   const [isMobileTabOpen, setIsMobileTabOpen] = useState(false);
 
+  // Theme state
+  const [theme, setTheme] = useState<Theme>('system');
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
+  const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
+
   const [selectedPart, setSelectedPart] = useState<string>('palmback');
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
@@ -574,6 +589,51 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     logoScale: 1,
     materialType: 'plain'
   });
+
+  // Theme effect
+  useEffect(() => {
+    const root = window.document.documentElement;
+    
+    const updateTheme = () => {
+      let newTheme: 'light' | 'dark';
+      
+      if (theme === 'system') {
+        newTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } else {
+        newTheme = theme;
+      }
+      
+      setResolvedTheme(newTheme);
+      root.classList.remove('light', 'dark');
+      root.classList.add(newTheme);
+    };
+
+    updateTheme();
+
+    if (theme === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      mediaQuery.addEventListener('change', updateTheme);
+      return () => mediaQuery.removeEventListener('change', updateTheme);
+    }
+  }, [theme]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (!target.closest('.theme-dropdown')) {
+        setIsThemeDropdownOpen(false);
+      }
+    };
+
+    if (isThemeDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isThemeDropdownOpen]);
 
   // Get current material configuration
   const currentMaterialConfig = MATERIAL_CONFIGS[activeTab];
@@ -764,7 +824,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
       'palm-out': ['palm', 'out'],
       'palm-sig': ['palm', 'sig'],
       'palmback-sig': ['palmback', 'sig'],
-      'palmback': ['palmback', 'palm', 'back'],
+      'palmback': ['palmback', 'p5'],
       'piping': ['piping', 'pipe'],
       'stitches': ['stitches', 'stitch'],
       'thumb-sig': ['thumb', 'sig'],
@@ -781,7 +841,14 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const isMeshForSelectedPart = (meshName: string): boolean => {
     const keywords = getPartMeshKeywords(selectedPart);
     const lowerMeshName = meshName.toLowerCase();
-    return keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
+    const result = keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
+    
+    // Debug logging for palmback part
+    if (selectedPart === 'palmback') {
+      console.log(`Checking mesh: ${meshName}, keywords: ${keywords.join(', ')}, result: ${result}`)
+    }
+    
+    return result;
   };
 
   const handleAutoRotate = useCallback(() => {
@@ -826,43 +893,94 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
-        <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={onBack} className="text-gray-600 font-medium">
-            ← Back to LeadSeries
-          </Button>
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="p-2"
-              onClick={handleTakeScreenshot}
-              disabled={isTakingScreenshot}
-            >
-              {isTakingScreenshot ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Camera className="w-4 h-4" />
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="p-2"
-              onClick={handleAutoRotate}
-            >
-              <RotateCcw className={`w-4 h-4 ${isAutoRotating ? 'text-blue-600' : ''}`} />
-            </Button>
-          </div>
-        </div>
-      </div>
+         <div className={`min-h-screen ${resolvedTheme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}>
+             <div className={`border-b px-6 py-3 ${resolvedTheme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}>
+         <div className="flex items-center justify-between">
+           <Button variant="ghost" onClick={onBack} className={`font-medium ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : 'text-gray-600'}`}>
+             ← Back to LeadSeries
+           </Button>
+           <div className="flex items-center gap-3">
+                           <div className="relative theme-dropdown">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`p-2 flex items-center gap-1 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
+                  onClick={() => setIsThemeDropdownOpen(!isThemeDropdownOpen)}
+                  title={`Current: ${theme === 'system' ? 'System' : theme === 'dark' ? 'Dark' : 'Light'}`}
+                >
+                  {theme === 'light' && <Sun className="w-4 h-4" />}
+                  {theme === 'dark' && <Moon className="w-4 h-4" />}
+                  {theme === 'system' && <Monitor className="w-4 h-4" />}
+                  <ChevronDown className="w-3 h-3" />
+                </Button>
+                
+                {isThemeDropdownOpen && (
+                  <div className={`absolute right-0 top-full mt-1 w-32 rounded-md shadow-lg z-50 ${resolvedTheme === 'dark' ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'}`}>
+                    <div className="py-1">
+                      <button
+                        onClick={() => {
+                          setTheme('light');
+                          setIsThemeDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'light' ? 'bg-blue-50 text-blue-600' : ''}`}
+                      >
+                        <Sun className="w-4 h-4" />
+                        Light
+                      </button>
+                      <button
+                        onClick={() => {
+                          setTheme('dark');
+                          setIsThemeDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'dark' ? 'bg-blue-50 text-blue-600' : ''}`}
+                      >
+                        <Moon className="w-4 h-4" />
+                        Dark
+                      </button>
+                      <button
+                        onClick={() => {
+                          setTheme('system');
+                          setIsThemeDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'system' ? 'bg-blue-50 text-blue-600' : ''}`}
+                      >
+                        <Monitor className="w-4 h-4" />
+                        System
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+             <Button
+               variant="ghost"
+               size="sm"
+               className={`p-2 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
+               onClick={handleTakeScreenshot}
+               disabled={isTakingScreenshot}
+             >
+               {isTakingScreenshot ? (
+                 <Loader2 className="w-4 h-4 animate-spin" />
+               ) : (
+                 <Camera className="w-4 h-4" />
+               )}
+             </Button>
+             <Button
+               variant="ghost"
+               size="sm"
+               className={`p-2 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
+               onClick={handleAutoRotate}
+             >
+               <RotateCcw className={`w-4 h-4 ${isAutoRotating ? 'text-blue-600' : ''}`} />
+             </Button>
+           </div>
+         </div>
+       </div>
 
       {/* Main Layout - Desktop 3-Column Grid */}
       <div className="hidden lg:grid grid-cols-12 h-[calc(100vh-72px)]">
-        {/* Left Column - Controls */}
-        <div className="col-span-3 overflow-y-auto">
-          <div className="p-6">
+                 {/* Left Column - Controls */}
+         <div className={`col-span-3 overflow-y-auto ${resolvedTheme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
+           <div className="p-6">
             {/* Selected Thumbnail Button with Label */}
             <div className="mb-4 relative">
               <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -880,30 +998,30 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                   />
                 </button>
 
-                <div className="flex flex-col text-center sm:text-left">
-                  <span className="text-base sm:text-lg font-semibold text-gray-800 capitalize">
-                    {selectedPart.replace('-', ' ')}
-                  </span>
-                  <span className="text-xs sm:text-sm text-gray-600">
-                    Click to change part
-                  </span>
-                </div>
+                                 <div className="flex flex-col text-center sm:text-left">
+                   <span className={`text-base sm:text-lg font-semibold capitalize ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                     {selectedPart.replace('-', ' ')}
+                   </span>
+                   <span className={`text-xs sm:text-sm ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                     Click to change part
+                   </span>
+                 </div>
               </div>
             </div>
 
-            {/* Part Customization Header */}
-            <div className="mb-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
-              <h3 className="font-semibold text-blue-800 text-sm sm:text-base mb-1">
-                Customizing: {selectedPart.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-              </h3>
-              <p className="text-xs text-blue-600">
-                Select material type and color for this part
-              </p>
-            </div>
+                         {/* Part Customization Header */}
+             <div className={`mb-4 p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-blue-900/50 border-blue-700' : 'bg-blue-50 border-blue-200'}`}>
+               <h3 className={`font-semibold text-sm sm:text-base mb-1 ${resolvedTheme === 'dark' ? 'text-blue-300' : 'text-blue-800'}`}>
+                 Customizing: {selectedPart.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+               </h3>
+               <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-blue-200' : 'text-blue-600'}`}>
+                 Select material type and color for this part
+               </p>
+             </div>
 
-            {/* Material Tabs */}
-            <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3 text-sm sm:text-base">Material Type</h3>
+                         {/* Material Tabs */}
+             <div className="mb-6">
+               <h3 className={`font-semibold mb-3 text-sm sm:text-base ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Material Type</h3>
               <div className="grid grid-cols-2 gap-1">
                 <Button
                   variant={activeTab === 'plain' ? 'default' : 'outline'}
@@ -939,27 +1057,27 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 </Button>
               </div>
 
-              {/* Material Description */}
-              <div className="mt-3 p-3 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-sm text-gray-800 mb-1">
-                  {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Material
-                </h4>
-                <p className="text-xs text-gray-600">
-                  {activeTab === 'plain' && 'Classic leather finish with natural texture and durability'}
-                  {activeTab === 'metallic' && 'Shiny metallic finish with reflective properties and premium look'}
-                  {activeTab === 'matte' && 'Smooth matte finish with reduced glare and sophisticated appearance'}
-                  {activeTab === 'fluorescent' && 'Vibrant neon finish with glow effects and high visibility'}
-                </p>
-              </div>
+                             {/* Material Description */}
+               <div className={`mt-3 p-3 rounded-lg ${resolvedTheme === 'dark' ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                 <h4 className={`font-medium text-sm mb-1 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                   {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Material
+                 </h4>
+                 <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                   {activeTab === 'plain' && 'Classic leather finish with natural texture and durability'}
+                   {activeTab === 'metallic' && 'Shiny metallic finish with reflective properties and premium look'}
+                   {activeTab === 'matte' && 'Smooth matte finish with reduced glare and sophisticated appearance'}
+                   {activeTab === 'fluorescent' && 'Vibrant neon finish with glow effects and high visibility'}
+                 </p>
+               </div>
             </div>
 
             {/* Color Selection */}
             <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3">Color Selection</h3>
+              <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Color Selection</h3>
               <div className="space-y-3">
                 {/* Primary Colors */}
                 <div>
-                  <h5 className="text-xs font-medium text-gray-600 mb-2">Primary Colors</h5>
+                  <h5 className={`text-xs font-medium mb-2 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Primary Colors</h5>
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {currentColorPalette.primary.map((color, index) => (
                       <button
@@ -978,7 +1096,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
                 {/* Secondary Colors */}
                 <div>
-                  <h5 className="text-xs font-medium text-gray-600 mb-2">Secondary Colors</h5>
+                  <h5 className={`text-xs font-medium mb-2 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Secondary Colors</h5>
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {currentColorPalette.secondary.map((color, index) => (
                       <button
@@ -997,7 +1115,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
                 {/* Accent Colors */}
                 <div>
-                  <h5 className="text-xs font-medium text-gray-600 mb-2">Accent Colors</h5>
+                  <h5 className={`text-xs font-medium mb-2 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Accent Colors</h5>
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {currentColorPalette.accent.map((color, index) => (
                       <button
@@ -1018,8 +1136,8 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           </div>
         </div>
 
-        {/* Center Column - 3D Model */}
-        <div className="col-span-6 relative bg-white">
+                 {/* Center Column - 3D Model */}
+         <div className={`col-span-6 relative ${resolvedTheme === 'dark' ? 'bg-gray-900' : 'bg-white'}`}>
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
@@ -1055,12 +1173,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
               powerPreference: "high-performance"
             }}
             className="w-full h-full"
-            style={{ background: '#ffffff' }}
+            style={{ background: resolvedTheme === 'dark' ? '#1f2937' : '#ffffff' }}
             onCreated={({ gl }) => {
-              gl.setClearColor('#ffffff', 1)
+              gl.setClearColor(resolvedTheme === 'dark' ? '#1f2937' : '#ffffff', 1)
             }}
           >
-            <color attach="background" args={['#ffffff']} />
+            <color attach="background" args={[resolvedTheme === 'dark' ? '#1f2937' : '#ffffff']} />
             <ambientLight intensity={0.9} />
             <directionalLight position={[5, 5, 5]} intensity={1.5} />
             <directionalLight position={[-5, -5, -5]} intensity={0.7} />
@@ -1094,13 +1212,13 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           </Canvas>
         </div>
 
-        {/* Right Column - Actions & Pricing */}
-        <div className="col-span-3 overflow-y-auto">
-          <div className="p-6">
+                 {/* Right Column - Actions & Pricing */}
+         <div className={`col-span-3 overflow-y-auto ${resolvedTheme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
+           <div className="p-6">
             {/* Screenshot Section - Only show when there are screenshots */}
             {screenshots.length > 0 && (
               <div className="mb-6">
-                <h3 className="font-semibold text-gray-800 mb-3">Screenshots</h3>
+                <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Screenshots</h3>
                 <ScreenshotPreview
                   screenshots={screenshots}
                   onDelete={handleDeleteScreenshot}
@@ -1119,18 +1237,18 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
             {/* Pricing Section */}
             <div className="mb-6">
-              <h3 className="font-semibold text-gray-800 mb-3">Pricing</h3>
+              <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Pricing</h3>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Base Price</span>
+                  <span className={resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}>Base Price</span>
                   <span className="font-semibold text-blue-600">${basePrice.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Addons</span>
+                  <span className={resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}>Addons</span>
                   <span className="font-semibold text-green-600">+${addonsPrice.toFixed(2)}</span>
                 </div>
-                <div className="border-t pt-3 flex justify-between items-center font-bold text-lg">
-                  <span>Total</span>
+                <div className={`border-t pt-3 flex justify-between items-center font-bold text-lg ${resolvedTheme === 'dark' ? 'border-gray-600' : ''}`}>
+                  <span className={resolvedTheme === 'dark' ? 'text-gray-200' : ''}>Total</span>
                   <span className="text-blue-600">${totalPrice.toFixed(2)}</span>
                 </div>
               </div>
@@ -1145,48 +1263,52 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
               Add to Cart / Review
             </Button>
 
-            {/* Additional Info */}
-            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-              <h4 className="font-semibold text-blue-800 mb-2">Product Info</h4>
-              <ul className="text-sm text-blue-700 space-y-1">
-                <li>• Premium leather construction</li>
-                <li>• Customizable colors</li>
-                <li>• Professional grade</li>
-                <li>• Free shipping</li>
-              </ul>
-            </div>
+                         {/* Additional Info */}
+             <div className={`mt-6 p-4 rounded-lg ${resolvedTheme === 'dark' ? 'bg-blue-900/50 border border-blue-700' : 'bg-blue-50'}`}>
+               <h4 className={`font-semibold mb-2 ${resolvedTheme === 'dark' ? 'text-blue-300' : 'text-blue-800'}`}>Product Info</h4>
+               <ul className={`text-sm space-y-1 ${resolvedTheme === 'dark' ? 'text-blue-200' : 'text-blue-700'}`}>
+                 <li>• Premium leather construction</li>
+                 <li>• Customizable colors</li>
+                 <li>• Professional grade</li>
+                 <li>• Free shipping</li>
+               </ul>
+             </div>
 
-            {/* Debug: Mesh List */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-gray-800 text-sm">Debug: Mesh List</h3>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownloadMeshList}
-                  disabled={debugMeshes.length === 0}
-                  className="text-xs"
-                >
-                  <Download className="w-3 h-3 mr-1" />
-                  Download TXT
-                </Button>
-              </div>
-              <div className="max-h-32 overflow-y-auto space-y-1 bg-gray-50 p-3 rounded-lg">
-                {debugMeshes.map((meshName, index) => (
-                  <div
-                    key={index}
-                    className={`text-xs text-gray-700 font-mono px-2 py-1 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
-                      ? 'bg-yellow-100 border-yellow-400 shadow-md'
-                      : 'bg-white border-gray-200 hover:bg-gray-50'
-                      }`}
-                    onMouseEnter={() => setHoveredMesh(meshName)}
-                    onMouseLeave={() => setHoveredMesh(null)}
-                  >
-                    {meshName}
-                  </div>
-                ))}
-              </div>
-            </div>
+                         {/* Debug: Mesh List */}
+             <div className="mt-6">
+               <div className="flex items-center justify-between mb-3">
+                 <h3 className={`font-semibold text-sm ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Debug: Mesh List</h3>
+                 <Button
+                   size="sm"
+                   variant="outline"
+                   onClick={handleDownloadMeshList}
+                   disabled={debugMeshes.length === 0}
+                   className="text-xs"
+                 >
+                   <Download className="w-3 h-3 mr-1" />
+                   Download TXT
+                 </Button>
+               </div>
+               <div className={`max-h-32 overflow-y-auto space-y-1 p-3 rounded-lg ${resolvedTheme === 'dark' ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                 {debugMeshes.map((meshName, index) => (
+                   <div
+                     key={index}
+                     className={`text-xs font-mono px-2 py-1 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
+                       ? resolvedTheme === 'dark' 
+                         ? 'bg-yellow-600/20 border-yellow-500 shadow-md text-yellow-200'
+                         : 'bg-yellow-100 border-yellow-400 shadow-md text-gray-700'
+                       : resolvedTheme === 'dark'
+                         ? 'bg-gray-600 border-gray-500 hover:bg-gray-500 text-gray-300'
+                         : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-700'
+                       }`}
+                     onMouseEnter={() => setHoveredMesh(meshName)}
+                     onMouseLeave={() => setHoveredMesh(null)}
+                   >
+                     {meshName}
+                   </div>
+                 ))}
+               </div>
+             </div>
           </div>
         </div>
       </div>
@@ -1230,12 +1352,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
               powerPreference: "high-performance"
             }}
             className="w-full h-full"
-            style={{ background: '#ffffff' }}
+            style={{ background: resolvedTheme === 'dark' ? '#1f2937' : '#ffffff' }}
             onCreated={({ gl }) => {
-              gl.setClearColor('#ffffff', 1)
+              gl.setClearColor(resolvedTheme === 'dark' ? '#1f2937' : '#ffffff', 1)
             }}
           >
-            <color attach="background" args={['#ffffff']} />
+            <color attach="background" args={[resolvedTheme === 'dark' ? '#1f2937' : '#ffffff']} />
             <ambientLight intensity={0.9} />
             <directionalLight position={[5, 5, 5]} intensity={1.5} />
             <directionalLight position={[-5, -5, -5]} intensity={0.7} />
@@ -1741,7 +1863,7 @@ function Model({
       'palm-out': ['palm', 'out'],
       'palm-sig': ['palm', 'sig'],
       'palmback-sig': ['palmback', 'sig'],
-      'palmback': ['palmback', 'palm', 'back'],
+      'palmback': ['palmback', 'p5'],
       'piping': ['piping', 'pipe'],
       'stitches': ['stitches', 'stitch'],
       'thumb-sig': ['thumb', 'sig'],
@@ -1758,7 +1880,14 @@ function Model({
   const isMeshForSelectedPart = (meshName: string): boolean => {
     const keywords = getPartMeshKeywords(selectedPart);
     const lowerMeshName = meshName.toLowerCase();
-    return keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
+    const result = keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
+    
+    // Debug logging for palmback part
+    if (selectedPart === 'palmback') {
+      console.log(`Checking mesh: ${meshName}, keywords: ${keywords.join(', ')}, result: ${result}`)
+    }
+    
+    return result;
   };
 
   // Set up renderer ref
