@@ -543,6 +543,10 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const [debugMeshes, setDebugMeshes] = useState<string[]>([]);
   const [hoveredMesh, setHoveredMesh] = useState<string | null>(null);
   const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
+  
+  // Mobile-specific state
+  const [mobileActiveTab, setMobileActiveTab] = useState<'customize' | 'screenshots' | 'pricing' | null>(null);
+  const [isMobileTabOpen, setIsMobileTabOpen] = useState(false);
 
   const [selectedPart, setSelectedPart] = useState<string>('palmback');
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -806,6 +810,21 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     }));
   }, []);
 
+  const handleMobileTabToggle = useCallback((tab: 'customize' | 'screenshots' | 'pricing') => {
+    if (mobileActiveTab === tab) {
+      setMobileActiveTab(null);
+      setIsMobileTabOpen(false);
+    } else {
+      setMobileActiveTab(tab);
+      setIsMobileTabOpen(true);
+    }
+  }, [mobileActiveTab]);
+
+  const closeMobileTab = useCallback(() => {
+    setMobileActiveTab(null);
+    setIsMobileTabOpen(false);
+  }, []);
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="bg-white border-b border-gray-200 px-6 py-3">
@@ -839,13 +858,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
       </div>
 
-      {/* Main 3-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 h-[calc(100vh-72px)]">
-
+      {/* Main Layout - Desktop 3-Column Grid */}
+      <div className="hidden lg:grid grid-cols-12 h-[calc(100vh-72px)]">
         {/* Left Column - Controls */}
-        <div className="lg:col-span-3 col-span-1 overflow-y-auto order-2 lg:order-1">
+        <div className="col-span-3 overflow-y-auto">
           <div className="p-6">
-
             {/* Selected Thumbnail Button with Label */}
             <div className="mb-4 relative">
               <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -858,13 +875,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                     alt={selectedPart}
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      // Fallback to a default image if the specific thumbnail doesn't exist
                       e.currentTarget.src = "/assets/thumbnails/glove-palmback.441aa41e.png"
                     }}
                   />
                 </button>
 
-                {/* Label */}
                 <div className="flex flex-col text-center sm:text-left">
                   <span className="text-base sm:text-lg font-semibold text-gray-800 capitalize">
                     {selectedPart.replace('-', ' ')}
@@ -1000,13 +1015,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 </div>
               </div>
             </div>
-
-
           </div>
         </div>
 
         {/* Center Column - 3D Model */}
-        <div className="lg:col-span-6 col-span-1 relative bg-white order-1 lg:order-2">
+        <div className="col-span-6 relative bg-white">
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
@@ -1082,12 +1095,8 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
 
         {/* Right Column - Actions & Pricing */}
-        <div className="lg:col-span-3 col-span-1 overflow-y-auto order-3">
+        <div className="col-span-3 overflow-y-auto">
           <div className="p-6">
-
-
-
-
             {/* Screenshot Section - Only show when there are screenshots */}
             {screenshots.length > 0 && (
               <div className="mb-6">
@@ -1180,6 +1189,353 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Mobile Layout */}
+      <div className="lg:hidden flex flex-col h-[calc(100vh-72px)]">
+        {/* 3D Model - Full height on mobile */}
+        <div className="flex-1 relative bg-white">
+          {isLoading && (
+            <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
+              <div className="flex flex-col items-center gap-3">
+                <img 
+                  src="/spartacus-logo.png" 
+                  alt="Spartacus Boxing" 
+                  className="h-32 w-32 animate-pulse"
+                />
+                <p className="text-gray-700 font-medium">Loading 3D model...</p>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
+              <div className="text-center p-6">
+                <p className="text-red-600 mb-4">{error}</p>
+                <Button onClick={() => window.location.reload()}>Retry</Button>
+              </div>
+            </div>
+          )}
+
+          <Canvas
+            camera={{
+              position: [0.5, 0.8, 2.5],
+              fov: 45,
+              near: 0.1,
+              far: 1000,
+            }}
+            gl={{
+              antialias: true,
+              alpha: false,
+              powerPreference: "high-performance"
+            }}
+            className="w-full h-full"
+            style={{ background: '#ffffff' }}
+            onCreated={({ gl }) => {
+              gl.setClearColor('#ffffff', 1)
+            }}
+          >
+            <color attach="background" args={['#ffffff']} />
+            <ambientLight intensity={0.9} />
+            <directionalLight position={[5, 5, 5]} intensity={1.5} />
+            <directionalLight position={[-5, -5, -5]} intensity={0.7} />
+            <Environment preset="studio" />
+
+            <Suspense fallback={null}>
+              <Model
+                url={modelUrl}
+                customization={customization}
+                onMeshesLoaded={handleMeshesLoaded}
+                onError={handleModelError}
+                rendererRef={rendererRef}
+                hoveredMesh={hoveredMesh}
+                selectedPart={selectedPart}
+              />
+            </Suspense>
+
+            <OrbitControls
+              enablePan={true}
+              enableZoom={true}
+              enableRotate={true}
+              minDistance={1}
+              maxDistance={8}
+              target={[0, 0, 0]}
+              enableDamping={true}
+              dampingFactor={0.05}
+              autoRotate={isAutoRotating}
+              autoRotateSpeed={2}
+            />
+            <Preload all />
+          </Canvas>
+
+          {/* Mobile Part Selector - Floating Button */}
+          <div className="absolute top-4 left-4">
+            <button
+              onClick={() => setIsOffcanvasOpen(true)}
+              className="w-16 h-16 bg-white rounded-full border-2 border-blue-300 flex items-center justify-center hover:bg-blue-50 transition-all cursor-pointer overflow-hidden shadow-lg"
+            >
+              <img
+                src={getThumbnailPath(selectedPart)}
+                alt={selectedPart}
+                className="w-full h-full object-cover rounded-full"
+                onError={(e) => {
+                  e.currentTarget.src = "/assets/thumbnails/glove-palmback.441aa41e.png"
+                }}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Bottom Tab Bar */}
+        <div className="bg-white border-t border-gray-200">
+          <div className="flex">
+            <button
+              onClick={() => handleMobileTabToggle('customize')}
+              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${
+                mobileActiveTab === 'customize' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
+              }`}
+            >
+              <Palette className="w-5 h-5 mb-1" />
+              <span className="text-xs font-medium">Customize</span>
+            </button>
+            <button
+              onClick={() => handleMobileTabToggle('screenshots')}
+              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${
+                mobileActiveTab === 'screenshots' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
+              }`}
+            >
+              <Camera className="w-5 h-5 mb-1" />
+              <span className="text-xs font-medium">Screenshots</span>
+            </button>
+            <button
+              onClick={() => handleMobileTabToggle('pricing')}
+              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${
+                mobileActiveTab === 'pricing' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
+              }`}
+            >
+              <ShoppingCart className="w-5 h-5 mb-1" />
+              <span className="text-xs font-medium">Pricing</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Bottom Sheet */}
+        {isMobileTabOpen && (
+          <div className="fixed inset-0 z-40">
+            {/* Backdrop */}
+            <div 
+              className="absolute inset-0 bg-black bg-opacity-50"
+              onClick={closeMobileTab}
+            />
+            
+            {/* Bottom Sheet */}
+            <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-hidden">
+              {/* Handle */}
+              <div className="flex justify-center pt-3 pb-2">
+                <div className="w-12 h-1 bg-gray-300 rounded-full"></div>
+              </div>
+
+              {/* Content */}
+              <div className="overflow-y-auto max-h-[calc(80vh-20px)]">
+                {mobileActiveTab === 'customize' && (
+                  <div className="p-6">
+                    {/* Part Customization Header */}
+                    <div className="mb-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                      <h3 className="font-semibold text-blue-800 text-base mb-1">
+                        Customizing: {selectedPart.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      </h3>
+                      <p className="text-sm text-blue-600">
+                        Select material type and color for this part
+                      </p>
+                    </div>
+
+                    {/* Material Tabs */}
+                    <div className="mb-6">
+                      <h3 className="font-semibold text-gray-800 mb-3">Material Type</h3>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant={activeTab === 'plain' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => handleMaterialTypeChange('plain')}
+                          className="h-10"
+                        >
+                          Plain
+                        </Button>
+                        <Button
+                          variant={activeTab === 'metallic' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => handleMaterialTypeChange('metallic')}
+                          className="h-10"
+                        >
+                          Metallic
+                        </Button>
+                        <Button
+                          variant={activeTab === 'matte' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => handleMaterialTypeChange('matte')}
+                          className="h-10"
+                        >
+                          Matte
+                        </Button>
+                        <Button
+                          variant={activeTab === 'fluorescent' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => handleMaterialTypeChange('fluorescent')}
+                          className="h-10"
+                        >
+                          Fluorescent
+                        </Button>
+                      </div>
+
+                      {/* Material Description */}
+                      <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                        <h4 className="font-medium text-sm text-gray-800 mb-1">
+                          {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Material
+                        </h4>
+                        <p className="text-sm text-gray-600">
+                          {activeTab === 'plain' && 'Classic leather finish with natural texture and durability'}
+                          {activeTab === 'metallic' && 'Shiny metallic finish with reflective properties and premium look'}
+                          {activeTab === 'matte' && 'Smooth matte finish with reduced glare and sophisticated appearance'}
+                          {activeTab === 'fluorescent' && 'Vibrant neon finish with glow effects and high visibility'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Color Selection */}
+                    <div className="mb-6">
+                      <h3 className="font-semibold text-gray-800 mb-3">Color Selection</h3>
+                      <div className="space-y-4">
+                        {/* Primary Colors */}
+                        <div>
+                          <h5 className="text-sm font-medium text-gray-600 mb-2">Primary Colors</h5>
+                          <div className="grid grid-cols-6 gap-3">
+                            {currentColorPalette.primary.map((color, index) => (
+                              <button
+                                key={`primary-${index}`}
+                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all ${getCurrentPartColor() === color
+                                  ? 'ring-2 ring-blue-500 scale-110'
+                                  : 'hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => updateCurrentPartColor(color)}
+                                title={color}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Secondary Colors */}
+                        <div>
+                          <h5 className="text-sm font-medium text-gray-600 mb-2">Secondary Colors</h5>
+                          <div className="grid grid-cols-6 gap-3">
+                            {currentColorPalette.secondary.map((color, index) => (
+                              <button
+                                key={`secondary-${index}`}
+                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all ${getCurrentPartColor() === color
+                                  ? 'ring-2 ring-blue-500 scale-110'
+                                  : 'hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => updateCurrentPartColor(color)}
+                                title={color}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Accent Colors */}
+                        <div>
+                          <h5 className="text-sm font-medium text-gray-600 mb-2">Accent Colors</h5>
+                          <div className="grid grid-cols-6 gap-3">
+                            {currentColorPalette.accent.map((color, index) => (
+                              <button
+                                key={`accent-${index}`}
+                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all ${getCurrentPartColor() === color
+                                  ? 'ring-2 ring-blue-500 scale-110'
+                                  : 'hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => updateCurrentPartColor(color)}
+                                title={color}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {mobileActiveTab === 'screenshots' && (
+                  <div className="p-6">
+                    <h3 className="font-semibold text-gray-800 mb-4">Screenshots</h3>
+                    {screenshots.length > 0 ? (
+                      <ScreenshotPreview
+                        screenshots={screenshots}
+                        onDelete={handleDeleteScreenshot}
+                        onDownload={(screenshot) => {
+                          const link = document.createElement('a')
+                          link.download = `${screenshot.name}.png`
+                          link.href = screenshot.dataUrl
+                          document.body.appendChild(link)
+                          link.click()
+                          document.body.removeChild(link)
+                        }}
+                        onClear={handleClearScreenshots}
+                      />
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <Camera className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                        <p>No screenshots yet</p>
+                        <p className="text-sm">Take a screenshot to see it here</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {mobileActiveTab === 'pricing' && (
+                  <div className="p-6">
+                    <h3 className="font-semibold text-gray-800 mb-4">Pricing</h3>
+                    <div className="space-y-4">
+                      <div className="space-y-3 text-base">
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-600">Base Price</span>
+                          <span className="font-semibold text-blue-600">${basePrice.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-600">Addons</span>
+                          <span className="font-semibold text-green-600">+${addonsPrice.toFixed(2)}</span>
+                        </div>
+                        <div className="border-t pt-3 flex justify-between items-center font-bold text-xl">
+                          <span>Total</span>
+                          <span className="text-blue-600">${totalPrice.toFixed(2)}</span>
+                        </div>
+                      </div>
+
+                      <Button
+                        className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-4 text-base"
+                        onClick={handleAddToCart}
+                      >
+                        <ShoppingCart className="w-5 h-5 mr-2" />
+                        Add to Cart / Review
+                      </Button>
+
+                      <div className="p-4 bg-blue-50 rounded-lg">
+                        <h4 className="font-semibold text-blue-800 mb-2">Product Info</h4>
+                        <ul className="text-sm text-blue-700 space-y-1">
+                          <li>• Premium leather construction</li>
+                          <li>• Customizable colors</li>
+                          <li>• Professional grade</li>
+                          <li>• Free shipping</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Offcanvas Panel */}
