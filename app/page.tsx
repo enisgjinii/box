@@ -277,6 +277,45 @@ function HomePage() {
   );
 }
 
+// Color name mapping
+const COLOR_NAMES: { [key: string]: string } = {
+  '#0e3f99': 'Blue',
+  '#45b4af': 'Tiffany Blue',
+  '#1e877f': 'Teal Blue',
+  '#4696d2': 'Sky Blue',
+  '#b82815': 'Red',
+  '#84211a': 'Ruby Red',
+  '#ffffff': 'White',
+  '#aaaaaa': 'Silver',
+  '#111111': 'Black',
+  '#005079': 'Navy',
+  '#c14a04': 'Orange',
+  '#4c1682': 'Purple',
+  '#bd99b4': 'Light Purple',
+  '#55645d': 'Dark Gray',
+  '#8b9395': 'Light Gray',
+  '#0e234c': 'Deep Blue',
+  '#1a285d': 'Admiral Blue',
+  '#1e293c': 'Space Blue',
+  '#27383b': 'Blue Gray',
+  '#4f0000': 'Dark Maroon',
+  '#9c862c': 'Gold',
+  '#dcab07': 'Yellow',
+  '#becb18': 'Neon Yellow',
+  '#3d532d': 'Clover',
+  '#67492f': 'Brown',
+  '#0d6e0f': 'Green',
+  '#6fcc15': 'Lime Green',
+  '#184226': 'Forest Green',
+  '#2c694c': 'Olive Green',
+  '#41471f': 'Army Green',
+  '#f33f6e': 'Hot Pink',
+  '#c87b81': 'Rose Pink',
+  '#321b1a': 'Dark Brown',
+  '#552624': 'Mahogany',
+  '#cfcb99': 'Cream'
+}
+
 // Material configurations for different types
 const MATERIAL_CONFIGS = {
   plain: {
@@ -288,9 +327,9 @@ const MATERIAL_CONFIGS = {
     emissive: '#000000',
     emissiveIntensity: 0.0,
     colors: {
-      primary: ['#1E40AF', '#059669', '#DC2626', '#9CA3AF', '#F59E0B', '#CD7F32'],
-      secondary: ['#0EA5E9', '#7C3AED', '#EF4444', '#8B5CF6', '#B91C1C', '#64748B'],
-      accent: ['#10B981', '#1F2937', '#3B82F6', '#6B7280', '#7C2D12', '#374151']
+      primary: ['#0e3f99', '#45b4af', '#1e877f', '#4696d2', '#b82815', '#84211a', '#ffffff', '#aaaaaa', '#111111', '#005079', '#c14a04', '#4c1682', '#bd99b4', '#55645d', '#8b9395', '#0e234c', '#1a285d', '#1e293c', '#27383b', '#4f0000', '#9c862c', '#dcab07', '#becb18', '#3d532d', '#67492f', '#0d6e0f', '#6fcc15', '#184226', '#2c694c', '#41471f', '#f33f6e', '#c87b81', '#321b1a', '#552624', '#cfcb99'],
+      secondary: [],
+      accent: []
     }
   },
   metallic: {
@@ -1055,82 +1094,37 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                 >
                   Fluorescent
                 </Button>
-              </div>
-
-                             {/* Material Description */}
-               <div className={`mt-3 p-3 rounded-lg ${resolvedTheme === 'dark' ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                 <h4 className={`font-medium text-sm mb-1 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
-                   {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Material
-                 </h4>
-                 <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
-                   {activeTab === 'plain' && 'Classic leather finish with natural texture and durability'}
-                   {activeTab === 'metallic' && 'Shiny metallic finish with reflective properties and premium look'}
-                   {activeTab === 'matte' && 'Smooth matte finish with reduced glare and sophisticated appearance'}
-                   {activeTab === 'fluorescent' && 'Vibrant neon finish with glow effects and high visibility'}
-                 </p>
-               </div>
-            </div>
+                             </div>
+             </div>
 
             {/* Color Selection */}
             <div className="mb-6">
               <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Color Selection</h3>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {/* Primary Colors */}
                 <div>
-                  <h5 className={`text-xs font-medium mb-2 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Primary Colors</h5>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                    {currentColorPalette.primary.map((color, index) => (
-                      <button
-                        key={`primary-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${getCurrentPartColor() === color
-                          ? 'ring-2 ring-blue-500 scale-110'
-                          : 'hover:scale-105'
-                          }`}
-                        style={{ backgroundColor: color }}
-                        onClick={() => updateCurrentPartColor(color)}
-                        title={color}
-                      />
-                    ))}
+                  <h5 className={`text-xs font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Primary Colors</h5>
+                  <div className="grid grid-cols-6 sm:grid-cols-8 gap-1">
+                                         {currentColorPalette.primary.map((color, index) => (
+                       <button
+                         key={`primary-${index}`}
+                         className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all relative group ${getCurrentPartColor() === color
+                           ? 'ring-2 ring-blue-500 scale-110'
+                           : 'hover:scale-105'
+                           }`}
+                         style={{ backgroundColor: color }}
+                         onClick={() => updateCurrentPartColor(color)}
+                         title={COLOR_NAMES[color] || color}
+                       >
+                         <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10">
+                           {COLOR_NAMES[color] || color}
+                         </div>
+                       </button>
+                     ))}
                   </div>
                 </div>
 
-                {/* Secondary Colors */}
-                <div>
-                  <h5 className={`text-xs font-medium mb-2 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Secondary Colors</h5>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                    {currentColorPalette.secondary.map((color, index) => (
-                      <button
-                        key={`secondary-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${getCurrentPartColor() === color
-                          ? 'ring-2 ring-blue-500 scale-110'
-                          : 'hover:scale-105'
-                          }`}
-                        style={{ backgroundColor: color }}
-                        onClick={() => updateCurrentPartColor(color)}
-                        title={color}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Accent Colors */}
-                <div>
-                  <h5 className={`text-xs font-medium mb-2 ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Accent Colors</h5>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                    {currentColorPalette.accent.map((color, index) => (
-                      <button
-                        key={`accent-${index}`}
-                        className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all ${getCurrentPartColor() === color
-                          ? 'ring-2 ring-blue-500 scale-110'
-                          : 'hover:scale-105'
-                          }`}
-                        style={{ backgroundColor: color }}
-                        onClick={() => updateCurrentPartColor(color)}
-                        title={color}
-                      />
-                    ))}
-                  </div>
-                </div>
+                
               </div>
             </div>
           </div>
@@ -1507,21 +1501,8 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                         >
                           Fluorescent
                         </Button>
-                      </div>
-
-                      {/* Material Description */}
-                      <div className="mt-3 p-3 bg-gray-50 rounded-lg">
-                        <h4 className="font-medium text-sm text-gray-800 mb-1">
-                          {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Material
-                        </h4>
-                        <p className="text-sm text-gray-600">
-                          {activeTab === 'plain' && 'Classic leather finish with natural texture and durability'}
-                          {activeTab === 'metallic' && 'Shiny metallic finish with reflective properties and premium look'}
-                          {activeTab === 'matte' && 'Smooth matte finish with reduced glare and sophisticated appearance'}
-                          {activeTab === 'fluorescent' && 'Vibrant neon finish with glow effects and high visibility'}
-                        </p>
-                      </div>
-                    </div>
+                                             </div>
+                     </div>
 
                     {/* Color Selection */}
                     <div className="mb-6">
@@ -1531,58 +1512,26 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                         <div>
                           <h5 className="text-sm font-medium text-gray-600 mb-2">Primary Colors</h5>
                           <div className="grid grid-cols-6 gap-3">
-                            {currentColorPalette.primary.map((color, index) => (
-                              <button
-                                key={`primary-${index}`}
-                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all ${getCurrentPartColor() === color
-                                  ? 'ring-2 ring-blue-500 scale-110'
-                                  : 'hover:scale-105'
-                                  }`}
-                                style={{ backgroundColor: color }}
-                                onClick={() => updateCurrentPartColor(color)}
-                                title={color}
-                              />
-                            ))}
+                                                         {currentColorPalette.primary.map((color, index) => (
+                               <button
+                                 key={`primary-${index}`}
+                                 className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all relative group ${getCurrentPartColor() === color
+                                   ? 'ring-2 ring-blue-500 scale-110'
+                                   : 'hover:scale-105'
+                                   }`}
+                                 style={{ backgroundColor: color }}
+                                 onClick={() => updateCurrentPartColor(color)}
+                                 title={COLOR_NAMES[color] || color}
+                               >
+                                 <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10">
+                                   {COLOR_NAMES[color] || color}
+                                 </div>
+                               </button>
+                             ))}
                           </div>
                         </div>
 
-                        {/* Secondary Colors */}
-                        <div>
-                          <h5 className="text-sm font-medium text-gray-600 mb-2">Secondary Colors</h5>
-                          <div className="grid grid-cols-6 gap-3">
-                            {currentColorPalette.secondary.map((color, index) => (
-                              <button
-                                key={`secondary-${index}`}
-                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all ${getCurrentPartColor() === color
-                                  ? 'ring-2 ring-blue-500 scale-110'
-                                  : 'hover:scale-105'
-                                  }`}
-                                style={{ backgroundColor: color }}
-                                onClick={() => updateCurrentPartColor(color)}
-                                title={color}
-                              />
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Accent Colors */}
-                        <div>
-                          <h5 className="text-sm font-medium text-gray-600 mb-2">Accent Colors</h5>
-                          <div className="grid grid-cols-6 gap-3">
-                            {currentColorPalette.accent.map((color, index) => (
-                              <button
-                                key={`accent-${index}`}
-                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all ${getCurrentPartColor() === color
-                                  ? 'ring-2 ring-blue-500 scale-110'
-                                  : 'hover:scale-105'
-                                  }`}
-                                style={{ backgroundColor: color }}
-                                onClick={() => updateCurrentPartColor(color)}
-                                title={color}
-                              />
-                            ))}
-                          </div>
-                        </div>
+                        
                       </div>
                     </div>
                   </div>
@@ -1678,7 +1627,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
 
             <div className="space-y-6">
-              {/* Select Color Section */}
+              {/* Select Color Section */}  
               <div>
                 <h3 className="font-semibold text-gray-800 mb-3 text-lg">Select Color</h3>
                 <div className="grid grid-cols-4 gap-3">
