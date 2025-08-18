@@ -530,7 +530,7 @@ function isFloorMesh(meshName: string): boolean {
 }
 
 function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack: () => void }) {
-  const [modelUrl, setModelUrl] = useState("/assets/3d/lead-series-lace-up-x1.5b8af14d.glb");
+  const [modelUrl, setModelUrl] = useState("/assets/3d/lead-series-lace-up-x3.c92e93fd.glb");
   const [meshes, setMeshes] = useState<MeshInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

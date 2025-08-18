@@ -139,7 +139,7 @@ export function Customizer({ preset }: { preset: string | null }) {
       <div className="relative aspect-square bg-muted/30 rounded-lg overflow-hidden">
         <Canvas>
                      <Model
-             url="/assets/3d/lead-series-lace-up-x1.5b8af14d.glb"
+             url="/assets/3d/lead-series-lace-up-x3.c92e93fd.glb"
              customization={customization}
              onMeshesLoaded={(meshes) => {
                console.log('Meshes loaded:', meshes);
