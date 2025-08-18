@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { Upload, Palette, Lightbulb, Layers, ImageIcon } from "lucide-react"
 import * as THREE from "three"
 
@@ -40,9 +41,10 @@ interface GloveCustomization {
   logoText: string
   logoPosition: { x: number; y: number; z: number }
   logoScale: number
+  palmbackSignatureEnabled: boolean
 }
 
-export function Customizer({ preset }: { preset: string | null }) {
+export function Customizer({ preset, selectedSignature }: { preset: string | null; selectedSignature?: string }) {
   const [customization, setCustomization] = useState<GloveCustomization>({
     blackColor: "#ffffff",
     p4Color: "#ffffff",
@@ -64,6 +66,7 @@ export function Customizer({ preset }: { preset: string | null }) {
     logoText: "",
     logoPosition: { x: 0, y: 0, z: 0 },
     logoScale: 1,
+    palmbackSignatureEnabled: false,
   });
 
   const [activeColor, setActiveColor] = useState<string | null>(null);
@@ -89,6 +92,7 @@ export function Customizer({ preset }: { preset: string | null }) {
         p5Color: "#000000",
         palmbackColor: "#000000",
         stitchesColor: "#000000",
+        palmbackSignatureEnabled: false,
       }));
     } else if (preset === 'leaders-theme') {
       setCustomization(prev => ({
@@ -109,6 +113,7 @@ export function Customizer({ preset }: { preset: string | null }) {
         p5Color: "#000000",
         palmbackColor: "#000000",
         stitchesColor: "#000000",
+        palmbackSignatureEnabled: false,
       }));
     } else {
       // Default to all white when no preset is selected
@@ -130,6 +135,7 @@ export function Customizer({ preset }: { preset: string | null }) {
         p5Color: "#ffffff",
         palmbackColor: "#ffffff",
         stitchesColor: "#ffffff",
+        palmbackSignatureEnabled: false,
       }));
     }
   }, [preset]);
@@ -384,6 +390,34 @@ export function Customizer({ preset }: { preset: string | null }) {
                 onFocus={() => setActiveColor('palmback')}
               />
             </div>
+            
+                         {/* Palm Back Signature Toggle - Only show when Palmback Sig is selected */}
+             {selectedSignature === 'palmback-sig' && (
+               <div className="space-y-4 p-4 bg-gray-50 rounded-lg border">
+                 <div className="flex items-center justify-between">
+                   <div className="flex items-center space-x-3">
+                     <img 
+                       src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png" 
+                       alt="Palm Back Signature" 
+                       className="w-12 h-12 object-cover rounded border"
+                     />
+                     <div>
+                       <Label className="text-sm font-medium">Palm Back Signature</Label>
+                       <p className="text-xs text-gray-500">Enable signature on palm back</p>
+                     </div>
+                   </div>
+                   <Switch
+                     checked={customization.palmbackSignatureEnabled}
+                     onCheckedChange={(checked) => {
+                       setCustomization((prev) => ({
+                         ...prev,
+                         palmbackSignatureEnabled: checked,
+                       }));
+                     }}
+                   />
+                 </div>
+               </div>
+             )}
             <div className="space-y-2">
               <Label>Stitches</Label>
               <Input
@@ -472,6 +506,7 @@ function Model({
     palmbackColor: customization.palmbackColor,
     stitchesColor: customization.stitchesColor,
     logoColor: customization.logoColor,
+    palmbackSignatureEnabled: customization.palmbackSignatureEnabled,
   }), [
     customization.blackColor,
     customization.p4Color,
@@ -490,6 +525,7 @@ function Model({
     customization.palmbackColor,
     customization.stitchesColor,
     customization.logoColor,
+    customization.palmbackSignatureEnabled,
   ])
 
   useEffect(() => {
@@ -543,6 +579,12 @@ function Model({
           'stitches': materialUpdates.stitchesColor,
         }
 
+        // Handle palmback signature visibility
+        if (meshName.includes('palmback') && meshName.includes('sig')) {
+          child.visible = materialUpdates.palmbackSignatureEnabled
+          console.log(`Setting palmback signature visibility: ${materialUpdates.palmbackSignatureEnabled}`)
+        }
+        
         // Apply color if mesh name matches
         if (colorMapping[meshName]) {
           console.log(`Applying color ${colorMapping[meshName]} to mesh ${meshName}`)

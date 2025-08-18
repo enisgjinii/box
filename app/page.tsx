@@ -7,6 +7,7 @@ import { Canvas, useThree } from "@react-three/fiber"
 import { OrbitControls, Environment, useGLTF, Preload } from "@react-three/drei"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Switch } from "@/components/ui/switch"
 import { PresetSelector } from "@/components/preset-selector"
 import { Upload, Palette, Lightbulb, Layers, ImageIcon, Loader2, RotateCcw, Camera, ShoppingCart, Download, X, ZoomIn, ZoomOut, RefreshCw, Sun, Moon, Monitor, ChevronDown } from "lucide-react"
 import * as THREE from "three"
@@ -57,6 +58,10 @@ interface GloveCustomization {
   logoPosition: { x: number; y: number; z: number }
   logoScale: number
   materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent'
+  palmbackSignatureEnabled: boolean
+  palmSignatureEnabled: boolean
+  thumbSignatureEnabled: boolean
+  wristSignatureEnabled: boolean
 }
 
 interface Screenshot {
@@ -462,13 +467,25 @@ function batchMaterialUpdates(
       batch.forEach((child) => {
         const meshName = child.name.toLowerCase()
 
-                 // Check if this mesh belongs to the selected part
-         const isSelectedPartMesh = materialUpdates.isMeshForSelectedPart ? materialUpdates.isMeshForSelectedPart(child.name) : false
-         
-         // Debug logging for palmback part
-         if (materialUpdates.selectedPart === 'palmback') {
-           console.log(`Mesh: ${child.name}, isSelectedPartMesh: ${isSelectedPartMesh}`)
-         }
+        // Handle signature visibility for all signature types (except palmback which is applied as texture)
+        if (meshName.includes('palm') && meshName.includes('sig') && !meshName.includes('palmback')) {
+          child.visible = materialUpdates.palmSignatureEnabled
+          console.log(`Setting palm signature visibility: ${materialUpdates.palmSignatureEnabled}`)
+        } else if (meshName.includes('thumb') && meshName.includes('sig')) {
+          child.visible = materialUpdates.thumbSignatureEnabled
+          console.log(`Setting thumb signature visibility: ${materialUpdates.thumbSignatureEnabled}`)
+        } else if (meshName.includes('wrist') && meshName.includes('sig')) {
+          child.visible = materialUpdates.wristSignatureEnabled
+          console.log(`Setting wrist signature visibility: ${materialUpdates.wristSignatureEnabled}`)
+        }
+
+        // Check if this mesh belongs to the selected part
+        const isSelectedPartMesh = materialUpdates.isMeshForSelectedPart ? materialUpdates.isMeshForSelectedPart(child.name) : false
+        
+        // Debug logging for palmback part
+        if (materialUpdates.selectedPart === 'palmback') {
+          console.log(`Mesh: ${child.name}, isSelectedPartMesh: ${isSelectedPartMesh}`)
+        }
 
         // Determine material properties based on mesh type
         let color = "#FFFFFF" // Default to white for entire model
@@ -524,7 +541,143 @@ function batchMaterialUpdates(
           emissiveIntensity = 0.3
         }
 
-        // Apply fluorescent effects if needed
+                 // Apply signature textures to appropriate meshes
+         if (materialUpdates.palmbackSignatureEnabled && (meshName.includes('p5') || meshName.includes('palmback'))) {
+           const textureLoader = new THREE.TextureLoader()
+           textureLoader.load('/assets/thumbnails/glove-palmback-sig.41f25fa3.png', (texture) => {
+             // Configure texture for center positioning
+             texture.wrapS = THREE.ClampToEdgeWrapping
+             texture.wrapT = THREE.ClampToEdgeWrapping
+             texture.repeat.set(0.3, 0.3) // Scale down the texture
+             texture.offset.set(0.35, 0.35) // Center the texture
+             
+             const signatureMaterial = new THREE.MeshStandardMaterial({
+               color: color,
+               map: texture,
+               roughness: materialConfig.roughness,
+               metalness: materialConfig.metalness,
+               envMapIntensity: materialConfig.envMapIntensity,
+               clearcoat: materialConfig.clearcoat,
+               clearcoatRoughness: materialConfig.clearcoatRoughness,
+             })
+             
+             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
+               signatureMaterial.emissive = new THREE.Color(emissiveColor)
+               signatureMaterial.emissiveIntensity = emissiveIntensity
+             }
+             
+             child.material = signatureMaterial
+             console.log(`Applied palmback signature texture to ${child.name}`)
+           }, undefined, (error) => {
+             console.error('Error loading palmback signature texture:', error)
+           })
+         } else if (materialUpdates.palmSignatureEnabled && meshName.includes('palm') && !meshName.includes('back') && !meshName.includes('sig')) {
+           const textureLoader = new THREE.TextureLoader()
+           textureLoader.load('/assets/thumbnails/glove-palm-sig.a821ebe2.png', (texture) => {
+             // Configure texture for center positioning
+             texture.wrapS = THREE.ClampToEdgeWrapping
+             texture.wrapT = THREE.ClampToEdgeWrapping
+             texture.repeat.set(0.3, 0.3) // Scale down the texture
+             texture.offset.set(0.35, 0.35) // Center the texture
+             
+             const signatureMaterial = new THREE.MeshStandardMaterial({
+               color: color,
+               map: texture,
+               roughness: materialConfig.roughness,
+               metalness: materialConfig.metalness,
+               envMapIntensity: materialConfig.envMapIntensity,
+               clearcoat: materialConfig.clearcoat,
+               clearcoatRoughness: materialConfig.clearcoatRoughness,
+             })
+             
+             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
+               signatureMaterial.emissive = new THREE.Color(emissiveColor)
+               signatureMaterial.emissiveIntensity = emissiveIntensity
+             }
+             
+             child.material = signatureMaterial
+             console.log(`Applied palm signature texture to ${child.name}`)
+           }, undefined, (error) => {
+             console.error('Error loading palm signature texture:', error)
+           })
+         } else if (materialUpdates.thumbSignatureEnabled && (meshName.includes('thumb') && !meshName.includes('sig'))) {
+           const textureLoader = new THREE.TextureLoader()
+           textureLoader.load('/assets/thumbnails/glove-thumb-sig.108aa3cd.png', (texture) => {
+             // Configure texture for center positioning
+             texture.wrapS = THREE.ClampToEdgeWrapping
+             texture.wrapT = THREE.ClampToEdgeWrapping
+             texture.repeat.set(0.3, 0.3) // Scale down the texture
+             texture.offset.set(0.35, 0.35) // Center the texture
+             
+             const signatureMaterial = new THREE.MeshStandardMaterial({
+               color: color,
+               map: texture,
+               roughness: materialConfig.roughness,
+               metalness: materialConfig.metalness,
+               envMapIntensity: materialConfig.envMapIntensity,
+               clearcoat: materialConfig.clearcoat,
+               clearcoatRoughness: materialConfig.clearcoatRoughness,
+             })
+             
+             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
+               signatureMaterial.emissive = new THREE.Color(emissiveColor)
+               signatureMaterial.emissiveIntensity = emissiveIntensity
+             }
+             
+             child.material = signatureMaterial
+             console.log(`Applied thumb signature texture to ${child.name}`)
+           }, undefined, (error) => {
+             console.error('Error loading thumb signature texture:', error)
+           })
+         } else if (materialUpdates.wristSignatureEnabled && (meshName.includes('wrist') && !meshName.includes('sig'))) {
+           const textureLoader = new THREE.TextureLoader()
+           textureLoader.load('/assets/thumbnails/glove-wrist-sig.3bbdad4c.png', (texture) => {
+             // Configure texture for center positioning
+             texture.wrapS = THREE.ClampToEdgeWrapping
+             texture.wrapT = THREE.ClampToEdgeWrapping
+             texture.repeat.set(0.3, 0.3) // Scale down the texture
+             texture.offset.set(0.35, 0.35) // Center the texture
+             
+             const signatureMaterial = new THREE.MeshStandardMaterial({
+               color: color,
+               map: texture,
+               roughness: materialConfig.roughness,
+               metalness: materialConfig.metalness,
+               envMapIntensity: materialConfig.envMapIntensity,
+               clearcoat: materialConfig.clearcoat,
+               clearcoatRoughness: materialConfig.clearcoatRoughness,
+             })
+             
+             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
+               signatureMaterial.emissive = new THREE.Color(emissiveColor)
+               signatureMaterial.emissiveIntensity = emissiveIntensity
+             }
+             
+             child.material = signatureMaterial
+             console.log(`Applied wrist signature texture to ${child.name}`)
+           }, undefined, (error) => {
+             console.error('Error loading wrist signature texture:', error)
+           })
+         } else {
+           // Apply regular material when no signature is enabled
+           const regularMaterial = new THREE.MeshStandardMaterial({
+             color: color,
+             roughness: materialConfig.roughness,
+             metalness: materialConfig.metalness,
+             envMapIntensity: materialConfig.envMapIntensity,
+             clearcoat: materialConfig.clearcoat,
+             clearcoatRoughness: materialConfig.clearcoatRoughness,
+           })
+           
+           if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
+             regularMaterial.emissive = new THREE.Color(emissiveColor)
+             regularMaterial.emissiveIntensity = emissiveIntensity
+           }
+           
+           child.material = regularMaterial
+         }
+
+        // Apply fluorescent effects if needed (enhanced version)
         if (materialUpdates.materialType === 'fluorescent') {
           isEmissive = true
           if (color === "#000000") {
@@ -603,6 +756,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
 
   const [selectedPart, setSelectedPart] = useState<string>('palmback');
+  const [selectedSignature, setSelectedSignature] = useState<string | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const [customization, setCustomization] = useState<GloveCustomization>({
@@ -626,7 +780,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     logoText: "SPARTACUS",
     logoPosition: { x: 0, y: 0.5, z: 0.8 },
     logoScale: 1,
-    materialType: 'plain'
+    materialType: 'plain',
+    palmbackSignatureEnabled: false,
+    palmSignatureEnabled: false,
+    thumbSignatureEnabled: false,
+    wristSignatureEnabled: false
   });
 
   // Theme effect
@@ -816,6 +974,14 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
   const handlePartClick = useCallback((partName: string) => {
     setSelectedPart(partName);
+    
+    // Set selectedSignature if it's a signature part
+    if (partName.includes('-sig')) {
+      setSelectedSignature(partName);
+    } else {
+      setSelectedSignature(null);
+    }
+    
     setIsOffcanvasOpen(false);
   }, []);
 
@@ -1058,74 +1224,195 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                </p>
              </div>
 
-                         {/* Material Tabs */}
-             <div className="mb-6">
-               <h3 className={`font-semibold mb-3 text-sm sm:text-base ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Material Type</h3>
-              <div className="grid grid-cols-2 gap-1">
-                <Button
-                  variant={activeTab === 'plain' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => handleMaterialTypeChange('plain')}
-                  className="text-xs h-8"
-                >
-                  Plain
-                </Button>
-                <Button
-                  variant={activeTab === 'metallic' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => handleMaterialTypeChange('metallic')}
-                  className="text-xs h-8"
-                >
-                  Metallic
-                </Button>
-                <Button
-                  variant={activeTab === 'matte' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => handleMaterialTypeChange('matte')}
-                  className="text-xs h-8"
-                >
-                  Matte
-                </Button>
-                <Button
-                  variant={activeTab === 'fluorescent' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => handleMaterialTypeChange('fluorescent')}
-                  className="text-xs h-8"
-                >
-                  Fluorescent
-                </Button>
-                             </div>
-             </div>
+                         {/* Material Tabs - Hide when any signature is selected */}
+             {!selectedSignature && (
+               <div className="mb-6">
+                 <h3 className={`font-semibold mb-3 text-sm sm:text-base ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Material Type</h3>
+                <div className="grid grid-cols-2 gap-1">
+                  <Button
+                    variant={activeTab === 'plain' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleMaterialTypeChange('plain')}
+                    className="text-xs h-8"
+                  >
+                    Plain
+                  </Button>
+                  <Button
+                    variant={activeTab === 'metallic' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleMaterialTypeChange('metallic')}
+                    className="text-xs h-8"
+                  >
+                    Metallic
+                  </Button>
+                  <Button
+                    variant={activeTab === 'matte' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleMaterialTypeChange('matte')}
+                    className="text-xs h-8"
+                  >
+                    Matte
+                  </Button>
+                  <Button
+                    variant={activeTab === 'fluorescent' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleMaterialTypeChange('fluorescent')}
+                    className="text-xs h-8"
+                  >
+                    Fluorescent
+                  </Button>
+                               </div>
+               </div>
+             )}
 
-            {/* Color Selection */}
-            <div className="mb-6">
-              <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Color Selection</h3>
-              <div className="space-y-2">
-                                 {/* Primary Colors */}
-                 <div>
-                   <div className="grid grid-cols-6 sm:grid-cols-8 gap-1">
-                                         {currentColorPalette.primary.map((color, index) => (
-                       <button
-                         key={`primary-${index}`}
-                         className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all relative group ${getCurrentPartColor() === color
-                           ? 'ring-2 ring-blue-500 scale-110'
-                           : 'hover:scale-105'
-                           }`}
-                         style={{ backgroundColor: color }}
-                         onClick={() => updateCurrentPartColor(color)}
-                         title={COLOR_NAMES[color] || color}
-                       >
-                         <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10">
-                           {COLOR_NAMES[color] || color}
-                         </div>
-                       </button>
-                     ))}
+            {/* Color Selection - Hide when any signature is selected */}
+            {!selectedSignature && (
+              <div className="mb-6">
+                <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Color Selection</h3>
+                <div className="space-y-2">
+                  {/* Primary Colors */}
+                  <div>
+                    <div className="grid grid-cols-6 sm:grid-cols-8 gap-1">
+                      {currentColorPalette.primary.map((color, index) => (
+                        <button
+                          key={`primary-${index}`}
+                          className={`w-8 h-8 border-2 border-gray-300 rounded-md transition-all relative group ${getCurrentPartColor() === color
+                            ? 'ring-2 ring-blue-500 scale-110'
+                            : 'hover:scale-105'
+                            }`}
+                          style={{ backgroundColor: color }}
+                          onClick={() => updateCurrentPartColor(color)}
+                          title={COLOR_NAMES[color] || color}
+                        >
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10">
+                            {COLOR_NAMES[color] || color}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
-
-                
               </div>
-            </div>
+            )}
+
+            {/* Signature Toggle Section - Show when any signature is selected */}
+            {selectedSignature && (
+              <div className="mb-6">
+                <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Signature Options</h3>
+                
+                {/* Palm Back Signature Toggle */}
+                {selectedSignature === 'palmback-sig' && (
+                  <div className="p-4 bg-gray-50 rounded-lg border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <img 
+                          src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png" 
+                          alt="Palm Back Signature" 
+                          className="w-12 h-12 object-cover rounded border"
+                        />
+                        <div>
+                          <h4 className="text-sm font-medium text-gray-800">Palm Back Signature</h4>
+                          <p className="text-xs text-gray-500">Enable signature on palm back</p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={customization.palmbackSignatureEnabled}
+                        onCheckedChange={(checked) => {
+                          setCustomization((prev) => ({
+                            ...prev,
+                            palmbackSignatureEnabled: checked,
+                          }));
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Palm Signature Toggle */}
+                {selectedSignature === 'palm-sig' && (
+                  <div className="p-4 bg-gray-50 rounded-lg border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <img 
+                          src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" 
+                          alt="Palm Signature" 
+                          className="w-12 h-12 object-cover rounded border"
+                        />
+                        <div>
+                          <h4 className="text-sm font-medium text-gray-800">Palm Signature</h4>
+                          <p className="text-xs text-gray-500">Enable signature on palm</p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={customization.palmSignatureEnabled || false}
+                        onCheckedChange={(checked) => {
+                          setCustomization((prev) => ({
+                            ...prev,
+                            palmSignatureEnabled: checked,
+                          }));
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Thumb Signature Toggle */}
+                {selectedSignature === 'thumb-sig' && (
+                  <div className="p-4 bg-gray-50 rounded-lg border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <img 
+                          src="/assets/thumbnails/glove-thumb-sig.108aa3cd.png" 
+                          alt="Thumb Signature" 
+                          className="w-12 h-12 object-cover rounded border"
+                        />
+                        <div>
+                          <h4 className="text-sm font-medium text-gray-800">Thumb Signature</h4>
+                          <p className="text-xs text-gray-500">Enable signature on thumb</p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={customization.thumbSignatureEnabled || false}
+                        onCheckedChange={(checked) => {
+                          setCustomization((prev) => ({
+                            ...prev,
+                            thumbSignatureEnabled: checked,
+                          }));
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Wrist Signature Toggle */}
+                {selectedSignature === 'wrist-sig' && (
+                  <div className="p-4 bg-gray-50 rounded-lg border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <img 
+                          src="/assets/thumbnails/glove-wrist-sig.3bbdad4c.png" 
+                          alt="Wrist Signature" 
+                          className="w-12 h-12 object-cover rounded border"
+                        />
+                        <div>
+                          <h4 className="text-sm font-medium text-gray-800">Wrist Signature</h4>
+                          <p className="text-xs text-gray-500">Enable signature on wrist</p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={customization.wristSignatureEnabled || false}
+                        onCheckedChange={(checked) => {
+                          setCustomization((prev) => ({
+                            ...prev,
+                            wristSignatureEnabled: checked,
+                          }));
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
