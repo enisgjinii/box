@@ -6,10 +6,9 @@ import { useState, useRef, useEffect, useMemo, useCallback, Suspense } from "rea
 import { Canvas, useThree } from "@react-three/fiber"
 import { OrbitControls, Environment, useGLTF, Preload } from "@react-three/drei"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
 import { PresetSelector } from "@/components/preset-selector"
-import { Upload, Palette, Lightbulb, Layers, ImageIcon, Loader2, RotateCcw, Camera, ShoppingCart, Download, X, ZoomIn, ZoomOut, RefreshCw, Sun, Moon, Monitor, ChevronDown } from "lucide-react"
+import { Palette, Loader2, RotateCcw, Camera, Download, X, ZoomIn, ZoomOut, RefreshCw, Sun, Moon, Monitor, ChevronDown, ShoppingCart } from "lucide-react"
 import * as THREE from "three"
 
 // Theme types
@@ -34,6 +33,18 @@ interface MeshInfo {
   material: string
   visible: boolean
   object: THREE.Mesh
+}
+
+// Signature customization properties
+interface SignatureCustomization {
+  text: string
+  font: string
+  color: string
+  materialType: 'plain' | 'metallic' | 'matte' | 'fluorescent'
+  position: { x: number; y: number; z: number }
+  rotation: number
+  scale: number
+  overlayType: 'printed' | 'embroidered'
 }
 
 interface GloveCustomization {
@@ -62,6 +73,11 @@ interface GloveCustomization {
   palmSignatureEnabled: boolean
   thumbSignatureEnabled: boolean
   wristSignatureEnabled: boolean
+  // Individual signature customizations
+  palmbackSignature: SignatureCustomization
+  palmSignature: SignatureCustomization
+  thumbSignature: SignatureCustomization
+  wristSignature: SignatureCustomization
 }
 
 interface Screenshot {
@@ -239,7 +255,7 @@ function HomePage() {
   const [selectedPreset, setSelectedPreset] = useState<string | undefined>(undefined);
   const [step, setStep] = useState<'preset' | 'loading' | 'customize'>('preset');
 
-  const handlePresetSelect = (preset: any) => {
+  const handlePresetSelect = (preset: { id: string }) => {
     setSelectedPreset(preset.id);
     setStep('loading');
     // Simulate loading time for 3D model preparation
@@ -254,9 +270,9 @@ function HomePage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center space-y-6">
-          <img 
-            src="/spartacus-logo.png" 
-            alt="Spartacus Boxing" 
+          <img
+            src="/spartacus-logo.png"
+            alt="Spartacus Boxing"
             className="h-48 w-48 animate-pulse mx-auto"
           />
           <div className="space-y-2">
@@ -401,8 +417,8 @@ function createOptimizedMaterial(
 
   const config = MATERIAL_CONFIGS[materialType]
 
-  // Create optimized material with minimal properties
-  const material = new THREE.MeshStandardMaterial({
+  // Use MeshPhysicalMaterial to support clearcoat properties
+  const material = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color),
     roughness: config.roughness,
     metalness: config.metalness,
@@ -424,7 +440,6 @@ function createOptimizedMaterial(
   // Optimize material for performance
   material.needsUpdate = false
   material.fog = false // Disable fog for better performance
-  material.lights = true // Enable lighting
 
   // Cache the material
   materialCache.set(cacheKey, material)
@@ -432,16 +447,320 @@ function createOptimizedMaterial(
   return material
 }
 
+// Define types for material updates
+interface MaterialUpdates {
+  materialType: keyof typeof MATERIAL_CONFIGS
+  blackColor: string
+  p4Color: string
+  wristBackColor: string
+  tstripColor: string
+  palmColor: string
+  connectColor: string
+  thumbinColor: string
+  thumboutColor: string
+  pipingColor: string
+  laceColor: string
+  p3Color: string
+  p6Color: string
+  p1Color: string
+  palmbackColor: string
+  stitchesColor: string
+  palmSignatureEnabled: boolean
+  thumbSignatureEnabled: boolean
+  wristSignatureEnabled: boolean
+  palmbackSignatureEnabled: boolean
+  selectedPart?: string
+  isMeshForSelectedPart?: (meshName: string) => boolean
+  customization: GloveCustomization
+}
+
+// Advanced signature overlay system
+interface SignatureOverlay {
+  mesh: THREE.Mesh
+  texture: THREE.Texture
+  material: THREE.Material
+}
+
+// Signature overlay cache
+const signatureOverlays = new Map<string, SignatureOverlay>()
+
+// UV-based signature texture generation
+function createUVSignatureTexture(
+  text: string,
+  font: string,
+  color: string,
+  overlayType: 'printed' | 'embroidered',
+  size: { width: number; height: number } = { width: 1024, height: 1024 }
+): THREE.Texture {
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')!
+  
+  canvas.width = size.width
+  canvas.height = size.height
+  
+  // Clear canvas with transparency
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  
+  // Calculate font size based on canvas size
+  const fontSize = Math.min(canvas.width, canvas.height) * 0.15
+  ctx.font = `bold ${fontSize}px ${font}`
+  
+  // Measure text for centering
+  const textMetrics = ctx.measureText(text)
+  const textWidth = textMetrics.width
+  const textHeight = fontSize
+  
+  // Center text in UV space
+  const x = canvas.width / 2
+  const y = canvas.height / 2
+  
+  // Add background for better visibility
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
+  ctx.fillRect(x - textWidth/2 - 20, y - textHeight/2 - 10, textWidth + 40, textHeight + 20)
+  
+  // Add border for definition
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(x - textWidth/2 - 20, y - textHeight/2 - 10, textWidth + 40, textHeight + 20)
+  
+  // Add text shadow for depth
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
+  ctx.shadowBlur = 8
+  ctx.shadowOffsetX = 3
+  ctx.shadowOffsetY = 3
+  
+  // Draw main text
+  ctx.fillStyle = color
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x, y)
+  
+  // Add outline for embroidered effect
+  if (overlayType === 'embroidered') {
+    ctx.strokeStyle = '#000000'
+    ctx.lineWidth = 4
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)'
+    ctx.shadowBlur = 5
+    ctx.shadowOffsetX = 2
+    ctx.shadowOffsetY = 2
+    ctx.strokeText(text, x, y)
+  }
+  
+  // Create texture
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = THREE.ClampToEdgeWrapping
+  texture.wrapT = THREE.ClampToEdgeWrapping
+  texture.flipY = false
+  texture.generateMipmaps = true
+  
+  return texture
+}
+
+// Apply signature texture to mesh with proper UV mapping
+function applySignatureToMesh(
+  mesh: THREE.Mesh,
+  signatureTexture: THREE.Texture,
+  signatureType: 'palmback' | 'palm' | 'thumb' | 'wrist',
+  customization: GloveCustomization,
+  forceUpdate: boolean = false
+) {
+  const signatureConfig = {
+    palmback: customization.palmbackSignature,
+    palm: customization.palmSignature,
+    thumb: customization.thumbSignature,
+    wrist: customization.wristSignature
+  }[signatureType]
+  
+  // Check if signature is already applied to prevent continuous updates
+  const signatureKey = `${signatureType}_${signatureConfig.text}_${signatureConfig.color}_${signatureConfig.scale}_${signatureConfig.position.x}_${signatureConfig.position.y}_${signatureConfig.rotation}`
+  if (mesh.userData.appliedSignature === signatureKey && !forceUpdate) {
+    return // Already applied, skip update
+  }
+  
+  // Create a new material that combines the original with the signature
+  const originalMaterial = mesh.material as THREE.Material
+  const newMaterial = originalMaterial.clone()
+  
+  // Apply signature texture with proper UV mapping
+  if (newMaterial instanceof THREE.MeshPhysicalMaterial) {
+    // Store original map if it exists
+    if (!newMaterial.userData.originalMap) {
+      newMaterial.userData.originalMap = newMaterial.map
+    }
+    
+    // Apply signature texture
+    newMaterial.map = signatureTexture
+    
+    // Always modify UVs for signature positioning (don't check uvModified flag)
+    if (mesh.geometry) {
+      const uvAttribute = mesh.geometry.getAttribute('uv')
+      if (uvAttribute) {
+        // Create a copy of the geometry to modify UVs
+        const geometry = mesh.geometry.clone()
+        const uvs = new Float32Array(uvAttribute.array)
+        
+        // Apply signature positioning through UV manipulation
+        const offsetX = signatureConfig.position.x * 0.1
+        const offsetY = signatureConfig.position.y * 0.1
+        const scale = signatureConfig.scale
+        
+        for (let i = 0; i < uvs.length; i += 2) {
+          // Center the signature in UV space
+          uvs[i] = (uvs[i] - 0.5) * scale + 0.5 + offsetX
+          uvs[i + 1] = (uvs[i + 1] - 0.5) * scale + 0.5 + offsetY
+        }
+        
+        geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+        mesh.geometry = geometry
+      }
+    }
+    
+    newMaterial.needsUpdate = true
+  }
+  
+  mesh.material = newMaterial
+  
+  // Mark this signature as applied
+  mesh.userData.appliedSignature = signatureKey
+  mesh.userData.signatureType = signatureType
+  mesh.userData.signatureEnabled = true
+}
+
+// Remove signature from mesh
+function removeSignatureFromMesh(mesh: THREE.Mesh) {
+  const material = mesh.material as THREE.Material
+  if (material instanceof THREE.MeshPhysicalMaterial) {
+    // Restore original map
+    if (material.userData.originalMap) {
+      material.map = material.userData.originalMap
+      delete material.userData.originalMap
+    }
+    material.needsUpdate = true
+  }
+  
+  // Clear all signature state
+  delete mesh.userData.appliedSignature
+  delete mesh.userData.signatureType
+  delete mesh.userData.signatureEnabled
+}
+
+// Update signature overlay
+function updateSignatureOverlay(
+  mesh: THREE.Mesh,
+  signatureType: 'palmback' | 'palm' | 'thumb' | 'wrist',
+  customization: GloveCustomization
+) {
+  const signatureConfig = {
+    palmback: customization.palmbackSignature,
+    palm: customization.palmSignature,
+    thumb: customization.thumbSignature,
+    wrist: customization.wristSignature
+  }[signatureType]
+  
+  // Update texture
+  const texture = createUVSignatureTexture(
+    signatureConfig.text,
+    signatureConfig.font,
+    signatureConfig.color,
+    signatureConfig.overlayType
+  )
+  
+  if (mesh.material instanceof THREE.MeshStandardMaterial) {
+    mesh.material.map = texture
+    mesh.material.needsUpdate = true
+  }
+  
+  // Update position, rotation, and scale
+  const basePositions = {
+    palmback: { x: 0, y: 0.1, z: 0.01 },
+    palm: { x: 0, y: 0.05, z: -0.01 },
+    thumb: { x: 0.15, y: 0.1, z: 0.01 },
+    wrist: { x: 0, y: -0.1, z: 0.01 }
+  }
+  
+  const position = basePositions[signatureType]
+  mesh.position.set(
+    position.x + signatureConfig.position.x,
+    position.y + signatureConfig.position.y,
+    position.z + signatureConfig.position.z
+  )
+  
+  mesh.rotation.z = (signatureConfig.rotation * Math.PI) / 180
+  mesh.scale.setScalar(signatureConfig.scale)
+  
+  // Update stored data
+  mesh.userData.customization = signatureConfig
+}
+
+// Dynamic text-to-texture generation function
+function generateSignatureTexture(
+  text: string,
+  font: string,
+  color: string,
+  overlayType: 'printed' | 'embroidered'
+): THREE.Texture {
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')!
+  
+  // Set canvas size
+  canvas.width = 512
+  canvas.height = 256
+  
+  // Set background (transparent for printed, textured for embroidered)
+  if (overlayType === 'embroidered') {
+    ctx.fillStyle = '#f0f0f0'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  
+  // Configure text style
+  ctx.font = `bold 48px ${font}`
+  ctx.fillStyle = color
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  
+  // Add text shadow for better visibility
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.3)'
+  ctx.shadowBlur = 4
+  ctx.shadowOffsetX = 2
+  ctx.shadowOffsetY = 2
+  
+  // Draw text
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2)
+  
+  // Add embroidery effect if needed
+  if (overlayType === 'embroidered') {
+    ctx.strokeStyle = '#000000'
+    ctx.lineWidth = 2
+    ctx.strokeText(text, canvas.width / 2, canvas.height / 2)
+  }
+  
+  // Create texture from canvas
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = THREE.ClampToEdgeWrapping
+  texture.wrapT = THREE.ClampToEdgeWrapping
+  texture.repeat.set(0.3, 0.3)
+  texture.offset.set(0.35, 0.35)
+  
+  return texture
+}
+
 // Batch material updates for better performance
 function batchMaterialUpdates(
   scene: THREE.Group,
-  materialUpdates: any,
+  materialUpdates: MaterialUpdates,
   onProgress?: (progress: number) => void
 ) {
-  const meshes: any[] = []
+  // Check if updates are already in progress to prevent continuous updates
+  if (scene.userData.updatingMaterials) {
+    return
+  }
+  
+  scene.userData.updatingMaterials = true
+  
+  const meshes: THREE.Mesh[] = []
 
   // Collect all meshes first
-  scene.traverse((child: any) => {
+  scene.traverse((child: THREE.Object3D) => {
     if (child.isMesh) {
       // Skip floor meshes
       if (isFloorMesh(child.name)) {
@@ -481,7 +800,7 @@ function batchMaterialUpdates(
 
         // Check if this mesh belongs to the selected part
         const isSelectedPartMesh = materialUpdates.isMeshForSelectedPart ? materialUpdates.isMeshForSelectedPart(child.name) : false
-        
+
         // Debug logging for palmback part
         if (materialUpdates.selectedPart === 'palmback') {
           console.log(`Mesh: ${child.name}, isSelectedPartMesh: ${isSelectedPartMesh}`)
@@ -490,48 +809,48 @@ function batchMaterialUpdates(
         // Determine material properties based on mesh type
         let color = "#FFFFFF" // Default to white for entire model
         let isEmissive = false
-        let emissiveColor = undefined
-        let emissiveIntensity = undefined
+        let emissiveColor: string | undefined = undefined
+        let emissiveIntensity: number | undefined = undefined
 
         // Get the color for this specific part based on mesh name
         let partColor = "#FFFFFF" // Default white
-        
-                 // Always use individual part colors based on mesh name
-         if (meshName.includes("black")) {
-           partColor = materialUpdates.blackColor
-         } else if (meshName.includes("p4")) {
-           partColor = materialUpdates.p4Color
-         } else if (meshName.includes("wrist") && meshName.includes("back")) {
-           partColor = materialUpdates.wristBackColor
-         } else if (meshName.includes("tstrip")) {
-           partColor = materialUpdates.tstripColor
-         } else if (meshName.includes("palm") && !meshName.includes("back")) {
-           partColor = materialUpdates.palmColor
-         } else if (meshName.includes("connect")) {
-           partColor = materialUpdates.connectColor
-         } else if (meshName.includes("thumbin")) {
-           partColor = materialUpdates.thumbinColor
-         } else if (meshName.includes("thumbout")) {
-           partColor = materialUpdates.thumboutColor
-         } else if (meshName.includes("piping")) {
-           partColor = materialUpdates.pipingColor
-         } else if (meshName.includes("lace")) {
-           partColor = materialUpdates.laceColor
-         } else if (meshName.includes("p3")) {
-           partColor = materialUpdates.p3Color
-         } else if (meshName.includes("p6")) {
-           partColor = materialUpdates.p6Color
-         } else if (meshName.includes("p1")) {
-           partColor = materialUpdates.p1Color
-         } else if (meshName.includes("p5") || meshName.includes("palmback")) {
-           // Both p5 and palmback meshes use the same palmback color
-           partColor = materialUpdates.palmbackColor
-         } else if (meshName.includes("palm") && meshName.includes("back")) {
-           partColor = materialUpdates.palmbackColor
-         } else if (meshName.includes("stitch")) {
-           partColor = materialUpdates.stitchesColor
-         }
-        
+
+        // Always use individual part colors based on mesh name
+        if (meshName.includes("black")) {
+          partColor = materialUpdates.blackColor
+        } else if (meshName.includes("p4")) {
+          partColor = materialUpdates.p4Color
+        } else if (meshName.includes("wrist") && meshName.includes("back")) {
+          partColor = materialUpdates.wristBackColor
+        } else if (meshName.includes("tstrip")) {
+          partColor = materialUpdates.tstripColor
+        } else if (meshName.includes("palm") && !meshName.includes("back")) {
+          partColor = materialUpdates.palmColor
+        } else if (meshName.includes("connect")) {
+          partColor = materialUpdates.connectColor
+        } else if (meshName.includes("thumbin")) {
+          partColor = materialUpdates.thumbinColor
+        } else if (meshName.includes("thumbout")) {
+          partColor = materialUpdates.thumboutColor
+        } else if (meshName.includes("piping")) {
+          partColor = materialUpdates.pipingColor
+        } else if (meshName.includes("lace")) {
+          partColor = materialUpdates.laceColor
+        } else if (meshName.includes("p3")) {
+          partColor = materialUpdates.p3Color
+        } else if (meshName.includes("p6")) {
+          partColor = materialUpdates.p6Color
+        } else if (meshName.includes("p1")) {
+          partColor = materialUpdates.p1Color
+        } else if (meshName.includes("p5") || meshName.includes("palmback")) {
+          // Both p5 and palmback meshes use the same palmback color
+          partColor = materialUpdates.palmbackColor
+        } else if (meshName.includes("palm") && meshName.includes("back")) {
+          partColor = materialUpdates.palmbackColor
+        } else if (meshName.includes("stitch")) {
+          partColor = materialUpdates.stitchesColor
+        }
+
         color = partColor
 
         // Apply fluorescent effects if needed
@@ -541,171 +860,71 @@ function batchMaterialUpdates(
           emissiveIntensity = 0.3
         }
 
-                 // Apply signature textures to appropriate meshes
-         if (materialUpdates.palmbackSignatureEnabled && (meshName.includes('p5') || meshName.includes('palmback'))) {
-           const textureLoader = new THREE.TextureLoader()
-           textureLoader.load('/assets/thumbnails/glove-palmback-sig.41f25fa3.png', (texture) => {
-             // Configure texture for center positioning
-             texture.wrapS = THREE.ClampToEdgeWrapping
-             texture.wrapT = THREE.ClampToEdgeWrapping
-             texture.repeat.set(0.3, 0.3) // Scale down the texture
-             texture.offset.set(0.35, 0.35) // Center the texture
-             
-             const signatureMaterial = new THREE.MeshStandardMaterial({
-               color: color,
-               map: texture,
-               roughness: materialConfig.roughness,
-               metalness: materialConfig.metalness,
-               envMapIntensity: materialConfig.envMapIntensity,
-               clearcoat: materialConfig.clearcoat,
-               clearcoatRoughness: materialConfig.clearcoatRoughness,
-             })
-             
-             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
-               signatureMaterial.emissive = new THREE.Color(emissiveColor)
-               signatureMaterial.emissiveIntensity = emissiveIntensity
-             }
-             
-             child.material = signatureMaterial
-             console.log(`Applied palmback signature texture to ${child.name}`)
-           }, undefined, (error) => {
-             console.error('Error loading palmback signature texture:', error)
-           })
-         } else if (materialUpdates.palmSignatureEnabled && meshName.includes('palm') && !meshName.includes('back') && !meshName.includes('sig')) {
-           const textureLoader = new THREE.TextureLoader()
-           textureLoader.load('/assets/thumbnails/glove-palm-sig.a821ebe2.png', (texture) => {
-             // Configure texture for center positioning
-             texture.wrapS = THREE.ClampToEdgeWrapping
-             texture.wrapT = THREE.ClampToEdgeWrapping
-             texture.repeat.set(0.3, 0.3) // Scale down the texture
-             texture.offset.set(0.35, 0.35) // Center the texture
-             
-             const signatureMaterial = new THREE.MeshStandardMaterial({
-               color: color,
-               map: texture,
-               roughness: materialConfig.roughness,
-               metalness: materialConfig.metalness,
-               envMapIntensity: materialConfig.envMapIntensity,
-               clearcoat: materialConfig.clearcoat,
-               clearcoatRoughness: materialConfig.clearcoatRoughness,
-             })
-             
-             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
-               signatureMaterial.emissive = new THREE.Color(emissiveColor)
-               signatureMaterial.emissiveIntensity = emissiveIntensity
-             }
-             
-             child.material = signatureMaterial
-             console.log(`Applied palm signature texture to ${child.name}`)
-           }, undefined, (error) => {
-             console.error('Error loading palm signature texture:', error)
-           })
-         } else if (materialUpdates.thumbSignatureEnabled && (meshName.includes('thumb') && !meshName.includes('sig'))) {
-           const textureLoader = new THREE.TextureLoader()
-           textureLoader.load('/assets/thumbnails/glove-thumb-sig.108aa3cd.png', (texture) => {
-             // Configure texture for center positioning
-             texture.wrapS = THREE.ClampToEdgeWrapping
-             texture.wrapT = THREE.ClampToEdgeWrapping
-             texture.repeat.set(0.3, 0.3) // Scale down the texture
-             texture.offset.set(0.35, 0.35) // Center the texture
-             
-             const signatureMaterial = new THREE.MeshStandardMaterial({
-               color: color,
-               map: texture,
-               roughness: materialConfig.roughness,
-               metalness: materialConfig.metalness,
-               envMapIntensity: materialConfig.envMapIntensity,
-               clearcoat: materialConfig.clearcoat,
-               clearcoatRoughness: materialConfig.clearcoatRoughness,
-             })
-             
-             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
-               signatureMaterial.emissive = new THREE.Color(emissiveColor)
-               signatureMaterial.emissiveIntensity = emissiveIntensity
-             }
-             
-             child.material = signatureMaterial
-             console.log(`Applied thumb signature texture to ${child.name}`)
-           }, undefined, (error) => {
-             console.error('Error loading thumb signature texture:', error)
-           })
-         } else if (materialUpdates.wristSignatureEnabled && (meshName.includes('wrist') && !meshName.includes('sig'))) {
-           const textureLoader = new THREE.TextureLoader()
-           textureLoader.load('/assets/thumbnails/glove-wrist-sig.3bbdad4c.png', (texture) => {
-             // Configure texture for center positioning
-             texture.wrapS = THREE.ClampToEdgeWrapping
-             texture.wrapT = THREE.ClampToEdgeWrapping
-             texture.repeat.set(0.3, 0.3) // Scale down the texture
-             texture.offset.set(0.35, 0.35) // Center the texture
-             
-             const signatureMaterial = new THREE.MeshStandardMaterial({
-               color: color,
-               map: texture,
-               roughness: materialConfig.roughness,
-               metalness: materialConfig.metalness,
-               envMapIntensity: materialConfig.envMapIntensity,
-               clearcoat: materialConfig.clearcoat,
-               clearcoatRoughness: materialConfig.clearcoatRoughness,
-             })
-             
-             if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
-               signatureMaterial.emissive = new THREE.Color(emissiveColor)
-               signatureMaterial.emissiveIntensity = emissiveIntensity
-             }
-             
-             child.material = signatureMaterial
-             console.log(`Applied wrist signature texture to ${child.name}`)
-           }, undefined, (error) => {
-             console.error('Error loading wrist signature texture:', error)
-           })
-         } else {
-           // Apply regular material when no signature is enabled
-           const regularMaterial = new THREE.MeshStandardMaterial({
-             color: color,
-             roughness: materialConfig.roughness,
-             metalness: materialConfig.metalness,
-             envMapIntensity: materialConfig.envMapIntensity,
-             clearcoat: materialConfig.clearcoat,
-             clearcoatRoughness: materialConfig.clearcoatRoughness,
-           })
-           
-           if (isEmissive && emissiveColor && emissiveIntensity !== undefined) {
-             regularMaterial.emissive = new THREE.Color(emissiveColor)
-             regularMaterial.emissiveIntensity = emissiveIntensity
-           }
-           
-           child.material = regularMaterial
-         }
-
-        // Apply fluorescent effects if needed (enhanced version)
-        if (materialUpdates.materialType === 'fluorescent') {
-          isEmissive = true
-          if (color === "#000000") {
-            emissiveColor = "#FF00FF"
-            emissiveIntensity = 0.2
-          } else {
-            emissiveColor = "#FFFFFF"
-            emissiveIntensity = 0.1
-          }
-        }
-
         // Create or get cached material
-        const material = createOptimizedMaterial(
-          materialUpdates.materialType, // Always use current material type
+        const optimizedMaterial = createOptimizedMaterial(
+          materialUpdates.materialType,
           color,
           isEmissive,
           emissiveColor,
           emissiveIntensity
         )
 
-        // Apply material efficiently
-        if (child.material !== material) {
+        // Apply material efficiently (but preserve signature materials)
+        if (child.material !== optimizedMaterial && !child.userData.signatureEnabled) {
           // Dispose old material if it's not cached
           if (child.material && !materialCache.has(child.material.uuid)) {
             child.material.dispose()
           }
-          child.material = material
+          child.material = optimizedMaterial
         }
+
+        // Apply signatures directly to meshes using UV mapping
+        if (materialUpdates.palmbackSignatureEnabled && (meshName.includes('p5') || meshName.includes('palmback'))) {
+          const signatureTexture = createUVSignatureTexture(
+            materialUpdates.customization.palmbackSignature.text,
+            materialUpdates.customization.palmbackSignature.font,
+            materialUpdates.customization.palmbackSignature.color,
+            materialUpdates.customization.palmbackSignature.overlayType
+          )
+          applySignatureToMesh(child, signatureTexture, 'palmback', materialUpdates.customization)
+        } else if (materialUpdates.palmSignatureEnabled && meshName.includes('palm') && !meshName.includes('back') && !meshName.includes('sig')) {
+          const signatureTexture = createUVSignatureTexture(
+            materialUpdates.customization.palmSignature.text,
+            materialUpdates.customization.palmSignature.font,
+            materialUpdates.customization.palmSignature.color,
+            materialUpdates.customization.palmSignature.overlayType
+          )
+          applySignatureToMesh(child, signatureTexture, 'palm', materialUpdates.customization)
+        } else if (materialUpdates.thumbSignatureEnabled && (meshName.includes('thumb') && !meshName.includes('sig'))) {
+          const signatureTexture = createUVSignatureTexture(
+            materialUpdates.customization.thumbSignature.text,
+            materialUpdates.customization.thumbSignature.font,
+            materialUpdates.customization.thumbSignature.color,
+            materialUpdates.customization.thumbSignature.overlayType
+          )
+          applySignatureToMesh(child, signatureTexture, 'thumb', materialUpdates.customization)
+        } else if (materialUpdates.wristSignatureEnabled && (meshName.includes('wrist') && !meshName.includes('sig'))) {
+          const signatureTexture = createUVSignatureTexture(
+            materialUpdates.customization.wristSignature.text,
+            materialUpdates.customization.wristSignature.font,
+            materialUpdates.customization.wristSignature.color,
+            materialUpdates.customization.wristSignature.overlayType
+          )
+          applySignatureToMesh(child, signatureTexture, 'wrist', materialUpdates.customization)
+        } else {
+          // Only remove signatures if this specific signature type is disabled
+          if (child.userData.signatureType === 'palmback' && !materialUpdates.palmbackSignatureEnabled) {
+            removeSignatureFromMesh(child)
+          } else if (child.userData.signatureType === 'palm' && !materialUpdates.palmSignatureEnabled) {
+            removeSignatureFromMesh(child)
+          } else if (child.userData.signatureType === 'thumb' && !materialUpdates.thumbSignatureEnabled) {
+            removeSignatureFromMesh(child)
+          } else if (child.userData.signatureType === 'wrist' && !materialUpdates.wristSignatureEnabled) {
+            removeSignatureFromMesh(child)
+          }
+        }
+
+
 
         processedCount++
         if (onProgress) {
@@ -714,6 +933,11 @@ function batchMaterialUpdates(
       })
     }, 0) // Use setTimeout with 0 delay for non-blocking execution
   }
+  
+  // Mark updates as complete after all batches are processed
+  setTimeout(() => {
+    scene.userData.updatingMaterials = false
+  }, 100)
 }
 
 // Memory management for materials
@@ -732,7 +956,7 @@ function isFloorMesh(meshName: string): boolean {
 }
 
 function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack: () => void }) {
-  const [modelUrl, setModelUrl] = useState("/assets/3d/lead-series-lace-up-x3.c92e93fd.glb");
+  const [modelUrl] = useState("/assets/3d/lead-series-lace-up-x3.c92e93fd.glb");
   const [meshes, setMeshes] = useState<MeshInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -745,7 +969,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   const [debugMeshes, setDebugMeshes] = useState<string[]>([]);
   const [hoveredMesh, setHoveredMesh] = useState<string | null>(null);
   const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
-  
+
   // Mobile-specific state
   const [mobileActiveTab, setMobileActiveTab] = useState<'customize' | 'screenshots' | 'pricing' | null>(null);
   const [isMobileTabOpen, setIsMobileTabOpen] = useState(false);
@@ -784,22 +1008,63 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     palmbackSignatureEnabled: false,
     palmSignatureEnabled: false,
     thumbSignatureEnabled: false,
-    wristSignatureEnabled: false
+    wristSignatureEnabled: false,
+    // Individual signature customizations
+    palmbackSignature: {
+      text: "SIGNATURE",
+      font: "Arial",
+      color: "#000000",
+      materialType: 'plain',
+      position: { x: 0, y: 0, z: 0 },
+      rotation: 0,
+      scale: 1,
+      overlayType: 'printed'
+    },
+    palmSignature: {
+      text: "SIGNATURE",
+      font: "Arial",
+      color: "#000000",
+      materialType: 'plain',
+      position: { x: 0, y: 0, z: 0 },
+      rotation: 0,
+      scale: 1,
+      overlayType: 'printed'
+    },
+    thumbSignature: {
+      text: "SIGNATURE",
+      font: "Arial",
+      color: "#000000",
+      materialType: 'plain',
+      position: { x: 0, y: 0, z: 0 },
+      rotation: 0,
+      scale: 1,
+      overlayType: 'printed'
+    },
+    wristSignature: {
+      text: "SIGNATURE",
+      font: "Arial",
+      color: "#000000",
+      materialType: 'plain',
+      position: { x: 0, y: 0, z: 0 },
+      rotation: 0,
+      scale: 1,
+      overlayType: 'printed'
+    }
   });
 
   // Theme effect
   useEffect(() => {
     const root = window.document.documentElement;
-    
+
     const updateTheme = () => {
       let newTheme: 'light' | 'dark';
-      
+
       if (theme === 'system') {
         newTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       } else {
         newTheme = theme;
       }
-      
+
       setResolvedTheme(newTheme);
       root.classList.remove('light', 'dark');
       root.classList.add(newTheme);
@@ -862,52 +1127,52 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   // Helper function to update the current part's color
   const updateCurrentPartColor = (color: string) => {
     switch (selectedPart) {
-      case 'black': 
+      case 'black':
         setCustomization(prev => ({ ...prev, blackColor: color }));
         break;
-      case 'p4': 
+      case 'p4':
         setCustomization(prev => ({ ...prev, p4Color: color }));
         break;
-      case 'wristback': 
+      case 'wristback':
         setCustomization(prev => ({ ...prev, wristBackColor: color }));
         break;
-      case 'tstrip': 
+      case 'tstrip':
         setCustomization(prev => ({ ...prev, tstripColor: color }));
         break;
-      case 'palm': 
+      case 'palm':
         setCustomization(prev => ({ ...prev, palmColor: color }));
         break;
-      case 'connect': 
+      case 'connect':
         setCustomization(prev => ({ ...prev, connectColor: color }));
         break;
-      case 'thumbin': 
+      case 'thumbin':
         setCustomization(prev => ({ ...prev, thumbinColor: color }));
         break;
-      case 'thumbout': 
+      case 'thumbout':
         setCustomization(prev => ({ ...prev, thumboutColor: color }));
         break;
-      case 'piping': 
+      case 'piping':
         setCustomization(prev => ({ ...prev, pipingColor: color }));
         break;
-      case 'lace': 
+      case 'lace':
         setCustomization(prev => ({ ...prev, laceColor: color }));
         break;
-      case 'p3': 
+      case 'p3':
         setCustomization(prev => ({ ...prev, p3Color: color }));
         break;
-      case 'p6': 
+      case 'p6':
         setCustomization(prev => ({ ...prev, p6Color: color }));
         break;
-      case 'p1': 
+      case 'p1':
         setCustomization(prev => ({ ...prev, p1Color: color }));
         break;
-      case 'p5': 
+      case 'p5':
         setCustomization(prev => ({ ...prev, p5Color: color }));
         break;
-      case 'palmback': 
+      case 'palmback':
         setCustomization(prev => ({ ...prev, palmbackColor: color }));
         break;
-      case 'stitches': 
+      case 'stitches':
         setCustomization(prev => ({ ...prev, stitchesColor: color }));
         break;
       default:
@@ -974,14 +1239,14 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
 
   const handlePartClick = useCallback((partName: string) => {
     setSelectedPart(partName);
-    
+
     // Set selectedSignature if it's a signature part
     if (partName.includes('-sig')) {
       setSelectedSignature(partName);
     } else {
       setSelectedSignature(null);
     }
-    
+
     setIsOffcanvasOpen(false);
   }, []);
 
@@ -1047,12 +1312,12 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
     const keywords = getPartMeshKeywords(selectedPart);
     const lowerMeshName = meshName.toLowerCase();
     const result = keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
-    
+
     // Debug logging for palmback part
     if (selectedPart === 'palmback') {
       console.log(`Checking mesh: ${meshName}, keywords: ${keywords.join(', ')}, result: ${result}`)
     }
-    
+
     return result;
   };
 
@@ -1098,94 +1363,94 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
   }, []);
 
   return (
-         <div className={`min-h-screen ${resolvedTheme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}>
-             <div className={`border-b px-6 py-3 ${resolvedTheme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}>
-         <div className="flex items-center justify-between">
-           <Button variant="ghost" onClick={onBack} className={`font-medium ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : 'text-gray-600'}`}>
-             ← Back to LeadSeries
-           </Button>
-           <div className="flex items-center gap-3">
-                           <div className="relative theme-dropdown">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={`p-2 flex items-center gap-1 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
-                  onClick={() => setIsThemeDropdownOpen(!isThemeDropdownOpen)}
-                  title={`Current: ${theme === 'system' ? 'System' : theme === 'dark' ? 'Dark' : 'Light'}`}
-                >
-                  {theme === 'light' && <Sun className="w-4 h-4" />}
-                  {theme === 'dark' && <Moon className="w-4 h-4" />}
-                  {theme === 'system' && <Monitor className="w-4 h-4" />}
-                  <ChevronDown className="w-3 h-3" />
-                </Button>
-                
-                {isThemeDropdownOpen && (
-                  <div className={`absolute right-0 top-full mt-1 w-32 rounded-md shadow-lg z-50 ${resolvedTheme === 'dark' ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'}`}>
-                    <div className="py-1">
-                      <button
-                        onClick={() => {
-                          setTheme('light');
-                          setIsThemeDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'light' ? 'bg-blue-50 text-blue-600' : ''}`}
-                      >
-                        <Sun className="w-4 h-4" />
-                        Light
-                      </button>
-                      <button
-                        onClick={() => {
-                          setTheme('dark');
-                          setIsThemeDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'dark' ? 'bg-blue-50 text-blue-600' : ''}`}
-                      >
-                        <Moon className="w-4 h-4" />
-                        Dark
-                      </button>
-                      <button
-                        onClick={() => {
-                          setTheme('system');
-                          setIsThemeDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'system' ? 'bg-blue-50 text-blue-600' : ''}`}
-                      >
-                        <Monitor className="w-4 h-4" />
-                        System
-                      </button>
-                    </div>
+    <div className={`min-h-screen ${resolvedTheme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}>
+      <div className={`border-b px-6 py-3 ${resolvedTheme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={onBack} className={`font-medium ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : 'text-gray-600'}`}>
+            ← Back to LeadSeries
+          </Button>
+          <div className="flex items-center gap-3">
+            <div className="relative theme-dropdown">
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`p-2 flex items-center gap-1 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
+                onClick={() => setIsThemeDropdownOpen(!isThemeDropdownOpen)}
+                title={`Current: ${theme === 'system' ? 'System' : theme === 'dark' ? 'Dark' : 'Light'}`}
+              >
+                {theme === 'light' && <Sun className="w-4 h-4" />}
+                {theme === 'dark' && <Moon className="w-4 h-4" />}
+                {theme === 'system' && <Monitor className="w-4 h-4" />}
+                <ChevronDown className="w-3 h-3" />
+              </Button>
+
+              {isThemeDropdownOpen && (
+                <div className={`absolute right-0 top-full mt-1 w-32 rounded-md shadow-lg z-50 ${resolvedTheme === 'dark' ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'}`}>
+                  <div className="py-1">
+                    <button
+                      onClick={() => {
+                        setTheme('light');
+                        setIsThemeDropdownOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'light' ? 'bg-blue-50 text-blue-600' : ''}`}
+                    >
+                      <Sun className="w-4 h-4" />
+                      Light
+                    </button>
+                    <button
+                      onClick={() => {
+                        setTheme('dark');
+                        setIsThemeDropdownOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'dark' ? 'bg-blue-50 text-blue-600' : ''}`}
+                    >
+                      <Moon className="w-4 h-4" />
+                      Dark
+                    </button>
+                    <button
+                      onClick={() => {
+                        setTheme('system');
+                        setIsThemeDropdownOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 ${resolvedTheme === 'dark' ? 'hover:bg-gray-700 text-gray-300' : 'text-gray-700'} ${theme === 'system' ? 'bg-blue-50 text-blue-600' : ''}`}
+                    >
+                      <Monitor className="w-4 h-4" />
+                      System
+                    </button>
                   </div>
-                )}
-              </div>
-             <Button
-               variant="ghost"
-               size="sm"
-               className={`p-2 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
-               onClick={handleTakeScreenshot}
-               disabled={isTakingScreenshot}
-             >
-               {isTakingScreenshot ? (
-                 <Loader2 className="w-4 h-4 animate-spin" />
-               ) : (
-                 <Camera className="w-4 h-4" />
-               )}
-             </Button>
-             <Button
-               variant="ghost"
-               size="sm"
-               className={`p-2 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
-               onClick={handleAutoRotate}
-             >
-               <RotateCcw className={`w-4 h-4 ${isAutoRotating ? 'text-blue-600' : ''}`} />
-             </Button>
-           </div>
-         </div>
-       </div>
+                </div>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`p-2 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
+              onClick={handleTakeScreenshot}
+              disabled={isTakingScreenshot}
+            >
+              {isTakingScreenshot ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Camera className="w-4 h-4" />
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`p-2 ${resolvedTheme === 'dark' ? 'text-gray-300 hover:text-white' : ''}`}
+              onClick={handleAutoRotate}
+            >
+              <RotateCcw className={`w-4 h-4 ${isAutoRotating ? 'text-blue-600' : ''}`} />
+            </Button>
+          </div>
+        </div>
+      </div>
 
       {/* Main Layout - Desktop 3-Column Grid */}
       <div className="hidden lg:grid grid-cols-12 h-[calc(100vh-72px)]">
-                 {/* Left Column - Controls */}
-         <div className={`col-span-3 overflow-y-auto ${resolvedTheme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
-           <div className="p-6">
+        {/* Left Column - Controls */}
+        <div className={`col-span-3 overflow-y-auto ${resolvedTheme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
+          <div className="p-6">
             {/* Selected Thumbnail Button with Label */}
             <div className="mb-4 relative">
               <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -1203,31 +1468,31 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                   />
                 </button>
 
-                                 <div className="flex flex-col text-center sm:text-left">
-                   <span className={`text-base sm:text-lg font-semibold capitalize ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
-                     {selectedPart.replace('-', ' ')}
-                   </span>
-                   <span className={`text-xs sm:text-sm ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
-                     Click to change part
-                   </span>
-                 </div>
+                <div className="flex flex-col text-center sm:text-left">
+                  <span className={`text-base sm:text-lg font-semibold capitalize ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                    {selectedPart.replace('-', ' ')}
+                  </span>
+                  <span className={`text-xs sm:text-sm ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Click to change part
+                  </span>
+                </div>
               </div>
             </div>
 
-                         {/* Part Customization Header */}
-             <div className={`mb-4 p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-blue-900/50 border-blue-700' : 'bg-blue-50 border-blue-200'}`}>
-               <h3 className={`font-semibold text-sm sm:text-base mb-1 ${resolvedTheme === 'dark' ? 'text-blue-300' : 'text-blue-800'}`}>
-                 Customizing: {selectedPart.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-               </h3>
-               <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-blue-200' : 'text-blue-600'}`}>
-                 Select material type and color for this part
-               </p>
-             </div>
+            {/* Part Customization Header */}
+            <div className={`mb-4 p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-blue-900/50 border-blue-700' : 'bg-blue-50 border-blue-200'}`}>
+              <h3 className={`font-semibold text-sm sm:text-base mb-1 ${resolvedTheme === 'dark' ? 'text-blue-300' : 'text-blue-800'}`}>
+                Customizing: {selectedPart.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+              </h3>
+              <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-blue-200' : 'text-blue-600'}`}>
+                Select material type and color for this part
+              </p>
+            </div>
 
-                         {/* Material Tabs - Hide when any signature is selected */}
-             {!selectedSignature && (
-               <div className="mb-6">
-                 <h3 className={`font-semibold mb-3 text-sm sm:text-base ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Material Type</h3>
+            {/* Material Tabs - Hide when any signature is selected */}
+            {!selectedSignature && (
+              <div className="mb-6">
+                <h3 className={`font-semibold mb-3 text-sm sm:text-base ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Material Type</h3>
                 <div className="grid grid-cols-2 gap-1">
                   <Button
                     variant={activeTab === 'plain' ? 'default' : 'outline'}
@@ -1261,9 +1526,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                   >
                     Fluorescent
                   </Button>
-                               </div>
-               </div>
-             )}
+                </div>
+              </div>
+            )}
 
             {/* Color Selection - Hide when any signature is selected */}
             {!selectedSignature && (
@@ -1299,116 +1564,1000 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             {selectedSignature && (
               <div className="mb-6">
                 <h3 className={`font-semibold mb-3 ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Signature Options</h3>
-                
+
                 {/* Palm Back Signature Toggle */}
                 {selectedSignature === 'palmback-sig' && (
-                  <div className="p-4 bg-gray-50 rounded-lg border">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <img 
-                          src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png" 
-                          alt="Palm Back Signature" 
-                          className="w-12 h-12 object-cover rounded border"
+                  <div className="space-y-3">
+                    <div className={`p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src="/assets/thumbnails/glove-palmback-sig.41f25fa3.png"
+                            alt="Palm Back Signature"
+                            className="w-10 h-10 object-cover rounded border"
+                          />
+                          <div>
+                            <h4 className={`text-sm font-medium ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Palm Back Signature</h4>
+                            <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>Enable signature on palm back</p>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={customization.palmbackSignatureEnabled}
+                          onCheckedChange={(checked) => {
+                            setCustomization((prev) => ({
+                              ...prev,
+                              palmbackSignatureEnabled: checked,
+                            }));
+                          }}
                         />
+                      </div>
+                    </div>
+
+                    {/* Signature Customization Panel - Show when enabled */}
+                    {customization.palmbackSignatureEnabled && (
+                      <div className={`p-3 rounded-lg border space-y-3 ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
+                        <h5 className={`font-semibold ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Signature Customization</h5>
+
+                        {/* Font Selection */}
                         <div>
-                          <h4 className="text-sm font-medium text-gray-800">Palm Back Signature</h4>
-                          <p className="text-xs text-gray-500">Enable signature on palm back</p>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Font</label>
+                          <select
+                            value={customization.palmbackSignature.font}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, font: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200' : 'bg-white border-gray-300 text-gray-700'}`}
+                          >
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Helvetica">Helvetica</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Verdana">Verdana</option>
+                            <option value="Courier New">Courier New</option>
+                            <option value="Impact">Impact</option>
+                            <option value="Comic Sans MS">Comic Sans MS</option>
+                          </select>
+                        </div>
+
+                        {/* Text Input */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Text</label>
+                          <input
+                            type="text"
+                            value={customization.palmbackSignature.text}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, text: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-400' : 'bg-white border-gray-300 text-gray-700 placeholder-gray-500'}`}
+                            placeholder="Enter signature text"
+                          />
+                        </div>
+
+                        {/* Material Type Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Material Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmbackSignature.materialType === 'plain'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, materialType: 'plain' } }))}
+                            >
+                              Plain
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmbackSignature.materialType === 'metallic'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, materialType: 'metallic' } }))}
+                            >
+                              Metallic
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmbackSignature.materialType === 'matte'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, materialType: 'matte' } }))}
+                            >
+                              Matte
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmbackSignature.materialType === 'fluorescent'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, materialType: 'fluorescent' } }))}
+                            >
+                              Fluorescent
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Color Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Color</label>
+                          <div className="grid grid-cols-6 gap-1">
+                            {['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffa500', '#800080', '#008000', '#800000'].map((color) => (
+                              <button
+                                key={color}
+                                className={`w-7 h-7 border-2 rounded-md transition-all ${customization.palmbackSignature.color === color
+                                    ? 'ring-2 ring-blue-500 scale-110'
+                                    : resolvedTheme === 'dark' ? 'border-gray-600 hover:scale-105' : 'border-gray-300 hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, color: color } }))}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Move Controls */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Move</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, position: { ...prev.palmbackSignature.position, y: prev.palmbackSignature.position.y + 0.1 } } }))}
+                            >
+                              ↑
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, position: { ...prev.palmbackSignature.position, x: prev.palmbackSignature.position.x - 0.1 } } }))}
+                            >
+                              ←
+                            </button>
+                            <div className={`p-2 rounded border text-xs text-center ${resolvedTheme === 'dark' ? 'bg-gray-700 text-gray-300 border-gray-600' : 'bg-gray-50 text-gray-600 border-gray-300'}`}>Center</div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, position: { ...prev.palmbackSignature.position, x: prev.palmbackSignature.position.x + 0.1 } } }))}
+                            >
+                              →
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, position: { ...prev.palmbackSignature.position, y: prev.palmbackSignature.position.y - 0.1 } } }))}
+                            >
+                              ↓
+                            </button>
+                            <div></div>
+                          </div>
+                        </div>
+
+                        {/* Rotate and Scale Controls */}
+                        <div className="grid grid-cols-2 gap-4">
+                          {/* Rotate */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Rotate</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, rotation: prev.palmbackSignature.rotation - 15 } }))}
+                              >
+                                ↶
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.palmbackSignature.rotation}°
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, rotation: prev.palmbackSignature.rotation + 15 } }))}
+                              >
+                                ↷
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Scale */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Scale</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, scale: Math.max(0.1, prev.palmbackSignature.scale - 0.1) } }))}
+                              >
+                                -
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.palmbackSignature.scale.toFixed(1)}x
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, scale: Math.min(3, prev.palmbackSignature.scale + 0.1) } }))}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Overlay Type */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Overlay Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmbackSignature.overlayType === 'printed'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, overlayType: 'printed' } }))}
+                            >
+                              Printed
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmbackSignature.overlayType === 'embroidered'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmbackSignature: { ...prev.palmbackSignature, overlayType: 'embroidered' } }))}
+                            >
+                              Embroidered
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <Switch
-                        checked={customization.palmbackSignatureEnabled}
-                        onCheckedChange={(checked) => {
-                          setCustomization((prev) => ({
-                            ...prev,
-                            palmbackSignatureEnabled: checked,
-                          }));
-                        }}
-                      />
-                    </div>
+                    )}
                   </div>
                 )}
 
                 {/* Palm Signature Toggle */}
                 {selectedSignature === 'palm-sig' && (
-                  <div className="p-4 bg-gray-50 rounded-lg border">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <img 
-                          src="/assets/thumbnails/glove-palm-sig.a821ebe2.png" 
-                          alt="Palm Signature" 
-                          className="w-12 h-12 object-cover rounded border"
+                  <div className="space-y-3">
+                    <div className={`p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src="/assets/thumbnails/glove-palm-sig.a821ebe2.png"
+                            alt="Palm Signature"
+                            className="w-10 h-10 object-cover rounded border"
+                          />
+                          <div>
+                            <h4 className={`text-sm font-medium ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Palm Signature</h4>
+                            <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>Enable signature on palm</p>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={customization.palmSignatureEnabled || false}
+                          onCheckedChange={(checked) => {
+                            setCustomization((prev) => ({
+                              ...prev,
+                              palmSignatureEnabled: checked,
+                            }));
+                          }}
                         />
+                      </div>
+                    </div>
+
+                    {/* Signature Customization Panel - Show when enabled */}
+                    {customization.palmSignatureEnabled && (
+                      <div className={`p-3 rounded-lg border space-y-3 ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
+                        <h5 className={`font-semibold ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Signature Customization</h5>
+
+                        {/* Font Selection */}
                         <div>
-                          <h4 className="text-sm font-medium text-gray-800">Palm Signature</h4>
-                          <p className="text-xs text-gray-500">Enable signature on palm</p>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Font</label>
+                          <select
+                            value={customization.palmSignature.font}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, font: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200' : 'bg-white border-gray-300 text-gray-700'}`}
+                          >
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Helvetica">Helvetica</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Verdana">Verdana</option>
+                            <option value="Courier New">Courier New</option>
+                            <option value="Impact">Impact</option>
+                            <option value="Comic Sans MS">Comic Sans MS</option>
+                          </select>
+                        </div>
+
+                        {/* Text Input */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Text</label>
+                          <input
+                            type="text"
+                            value={customization.palmSignature.text}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, text: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-400' : 'bg-white border-gray-300 text-gray-700 placeholder-gray-500'}`}
+                            placeholder="Enter signature text"
+                          />
+                        </div>
+
+                        {/* Material Type Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Material Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmSignature.materialType === 'plain'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, materialType: 'plain' } }))}
+                            >
+                              Plain
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmSignature.materialType === 'metallic'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, materialType: 'metallic' } }))}
+                            >
+                              Metallic
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmSignature.materialType === 'matte'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, materialType: 'matte' } }))}
+                            >
+                              Matte
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmSignature.materialType === 'fluorescent'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, materialType: 'fluorescent' } }))}
+                            >
+                              Fluorescent
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Color Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Color</label>
+                          <div className="grid grid-cols-6 gap-1">
+                            {['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffa500', '#800080', '#008000', '#800000'].map((color) => (
+                              <button
+                                key={color}
+                                className={`w-7 h-7 border-2 rounded-md transition-all ${customization.palmSignature.color === color
+                                    ? 'ring-2 ring-blue-500 scale-110'
+                                    : resolvedTheme === 'dark' ? 'border-gray-600 hover:scale-105' : 'border-gray-300 hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, color: color } }))}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Move Controls */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Move</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, position: { ...prev.palmSignature.position, y: prev.palmSignature.position.y + 0.1 } } }))}
+                            >
+                              ↑
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, position: { ...prev.palmSignature.position, x: prev.palmSignature.position.x - 0.1 } } }))}
+                            >
+                              ←
+                            </button>
+                            <div className={`p-2 rounded border text-xs text-center ${resolvedTheme === 'dark' ? 'bg-gray-700 text-gray-300 border-gray-600' : 'bg-gray-50 text-gray-600 border-gray-300'}`}>Center</div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, position: { ...prev.palmSignature.position, x: prev.palmSignature.position.x + 0.1 } } }))}
+                            >
+                              →
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, position: { ...prev.palmSignature.position, y: prev.palmSignature.position.y - 0.1 } } }))}
+                            >
+                              ↓
+                            </button>
+                            <div></div>
+                          </div>
+                        </div>
+
+                        {/* Rotate and Scale Controls */}
+                        <div className="grid grid-cols-2 gap-4">
+                          {/* Rotate */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Rotate</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, rotation: prev.palmSignature.rotation - 15 } }))}
+                              >
+                                ↶
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.palmSignature.rotation}°
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, rotation: prev.palmSignature.rotation + 15 } }))}
+                              >
+                                ↷
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Scale */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Scale</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, scale: Math.max(0.1, prev.palmSignature.scale - 0.1) } }))}
+                              >
+                                -
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.palmSignature.scale.toFixed(1)}x
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, scale: Math.min(3, prev.palmSignature.scale + 0.1) } }))}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Overlay Type */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Overlay Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmSignature.overlayType === 'printed'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, overlayType: 'printed' } }))}
+                            >
+                              Printed
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.palmSignature.overlayType === 'embroidered'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, palmSignature: { ...prev.palmSignature, overlayType: 'embroidered' } }))}
+                            >
+                              Embroidered
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <Switch
-                        checked={customization.palmSignatureEnabled || false}
-                        onCheckedChange={(checked) => {
-                          setCustomization((prev) => ({
-                            ...prev,
-                            palmSignatureEnabled: checked,
-                          }));
-                        }}
-                      />
-                    </div>
+                    )}
                   </div>
                 )}
 
                 {/* Thumb Signature Toggle */}
                 {selectedSignature === 'thumb-sig' && (
-                  <div className="p-4 bg-gray-50 rounded-lg border">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <img 
-                          src="/assets/thumbnails/glove-thumb-sig.108aa3cd.png" 
-                          alt="Thumb Signature" 
-                          className="w-12 h-12 object-cover rounded border"
+                  <div className="space-y-3">
+                    <div className={`p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src="/assets/thumbnails/glove-thumb-sig.108aa3cd.png"
+                            alt="Thumb Signature"
+                            className="w-10 h-10 object-cover rounded border"
+                          />
+                          <div>
+                            <h4 className={`text-sm font-medium ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Thumb Signature</h4>
+                            <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>Enable signature on thumb</p>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={customization.thumbSignatureEnabled || false}
+                          onCheckedChange={(checked) => {
+                            setCustomization((prev) => ({
+                              ...prev,
+                              thumbSignatureEnabled: checked,
+                            }));
+                          }}
                         />
+                      </div>
+                    </div>
+
+                    {/* Signature Customization Panel - Show when enabled */}
+                    {customization.thumbSignatureEnabled && (
+                      <div className={`p-3 rounded-lg border space-y-3 ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
+                        <h5 className={`font-semibold ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Signature Customization</h5>
+
+                        {/* Font Selection */}
                         <div>
-                          <h4 className="text-sm font-medium text-gray-800">Thumb Signature</h4>
-                          <p className="text-xs text-gray-500">Enable signature on thumb</p>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Font</label>
+                          <select
+                            value={customization.thumbSignature.font}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, font: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200' : 'bg-white border-gray-300 text-gray-700'}`}
+                          >
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Helvetica">Helvetica</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Verdana">Verdana</option>
+                            <option value="Courier New">Courier New</option>
+                            <option value="Impact">Impact</option>
+                            <option value="Comic Sans MS">Comic Sans MS</option>
+                          </select>
+                        </div>
+
+                        {/* Text Input */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Text</label>
+                          <input
+                            type="text"
+                            value={customization.thumbSignature.text}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, text: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-400' : 'bg-white border-gray-300 text-gray-700 placeholder-gray-500'}`}
+                            placeholder="Enter signature text"
+                          />
+                        </div>
+
+                        {/* Material Type Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Material Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.thumbSignature.materialType === 'plain'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, materialType: 'plain' } }))}
+                            >
+                              Plain
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.thumbSignature.materialType === 'metallic'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, materialType: 'metallic' } }))}
+                            >
+                              Metallic
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.thumbSignature.materialType === 'matte'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, materialType: 'matte' } }))}
+                            >
+                              Matte
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.thumbSignature.materialType === 'fluorescent'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, materialType: 'fluorescent' } }))}
+                            >
+                              Fluorescent
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Color Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Color</label>
+                          <div className="grid grid-cols-6 gap-1">
+                            {['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffa500', '#800080', '#008000', '#800000'].map((color) => (
+                              <button
+                                key={color}
+                                className={`w-7 h-7 border-2 rounded-md transition-all ${customization.thumbSignature.color === color
+                                    ? 'ring-2 ring-blue-500 scale-110'
+                                    : resolvedTheme === 'dark' ? 'border-gray-600 hover:scale-105' : 'border-gray-300 hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, color: color } }))}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Move Controls */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Move</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, position: { ...prev.thumbSignature.position, y: prev.thumbSignature.position.y + 0.1 } } }))}
+                            >
+                              ↑
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, position: { ...prev.thumbSignature.position, x: prev.thumbSignature.position.x - 0.1 } } }))}
+                            >
+                              ←
+                            </button>
+                            <div className={`p-2 rounded border text-xs text-center ${resolvedTheme === 'dark' ? 'bg-gray-700 text-gray-300 border-gray-600' : 'bg-gray-50 text-gray-600 border-gray-300'}`}>Center</div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, position: { ...prev.thumbSignature.position, x: prev.thumbSignature.position.x + 0.1 } } }))}
+                            >
+                              →
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, position: { ...prev.thumbSignature.position, y: prev.thumbSignature.position.y - 0.1 } } }))}
+                            >
+                              ↓
+                            </button>
+                            <div></div>
+                          </div>
+                        </div>
+
+                        {/* Rotate and Scale Controls */}
+                        <div className="grid grid-cols-2 gap-4">
+                          {/* Rotate */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Rotate</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, rotation: prev.thumbSignature.rotation - 15 } }))}
+                              >
+                                ↶
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.thumbSignature.rotation}°
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, rotation: prev.thumbSignature.rotation + 15 } }))}
+                              >
+                                ↷
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Scale */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Scale</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, scale: Math.max(0.1, prev.thumbSignature.scale - 0.1) } }))}
+                              >
+                                -
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.thumbSignature.scale.toFixed(1)}x
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, scale: Math.min(3, prev.thumbSignature.scale + 0.1) } }))}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Overlay Type */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Overlay Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.thumbSignature.overlayType === 'printed'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, overlayType: 'printed' } }))}
+                            >
+                              Printed
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.thumbSignature.overlayType === 'embroidered'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, thumbSignature: { ...prev.thumbSignature, overlayType: 'embroidered' } }))}
+                            >
+                              Embroidered
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <Switch
-                        checked={customization.thumbSignatureEnabled || false}
-                        onCheckedChange={(checked) => {
-                          setCustomization((prev) => ({
-                            ...prev,
-                            thumbSignatureEnabled: checked,
-                          }));
-                        }}
-                      />
-                    </div>
+                    )}
                   </div>
                 )}
 
                 {/* Wrist Signature Toggle */}
                 {selectedSignature === 'wrist-sig' && (
-                  <div className="p-4 bg-gray-50 rounded-lg border">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <img 
-                          src="/assets/thumbnails/glove-wrist-sig.3bbdad4c.png" 
-                          alt="Wrist Signature" 
-                          className="w-12 h-12 object-cover rounded border"
+                  <div className="space-y-3">
+                    <div className={`p-3 rounded-lg border ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src="/assets/thumbnails/glove-wrist-sig.3bbdad4c.png"
+                            alt="Wrist Signature"
+                            className="w-10 h-10 object-cover rounded border"
+                          />
+                          <div>
+                            <h4 className={`text-sm font-medium ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Wrist Signature</h4>
+                            <p className={`text-xs ${resolvedTheme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>Enable signature on wrist</p>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={customization.wristSignatureEnabled || false}
+                          onCheckedChange={(checked) => {
+                            setCustomization((prev) => ({
+                              ...prev,
+                              wristSignatureEnabled: checked,
+                            }));
+                          }}
                         />
+                      </div>
+                    </div>
+
+                    {/* Signature Customization Panel - Show when enabled */}
+                    {customization.wristSignatureEnabled && (
+                      <div className={`p-3 rounded-lg border space-y-3 ${resolvedTheme === 'dark' ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
+                        <h5 className={`font-semibold ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Signature Customization</h5>
+
+                        {/* Font Selection */}
                         <div>
-                          <h4 className="text-sm font-medium text-gray-800">Wrist Signature</h4>
-                          <p className="text-xs text-gray-500">Enable signature on wrist</p>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Font</label>
+                          <select
+                            value={customization.wristSignature.font}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, font: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200' : 'bg-white border-gray-300 text-gray-700'}`}
+                          >
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Helvetica">Helvetica</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Verdana">Verdana</option>
+                            <option value="Courier New">Courier New</option>
+                            <option value="Impact">Impact</option>
+                            <option value="Comic Sans MS">Comic Sans MS</option>
+                          </select>
+                        </div>
+
+                        {/* Text Input */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Text</label>
+                          <input
+                            type="text"
+                            value={customization.wristSignature.text}
+                            onChange={(e) => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, text: e.target.value } }))}
+                            className={`w-full p-2 border rounded-md text-sm ${resolvedTheme === 'dark' ? 'bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-400' : 'bg-white border-gray-300 text-gray-700 placeholder-gray-500'}`}
+                            placeholder="Enter signature text"
+                          />
+                        </div>
+
+                        {/* Material Type Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Material Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.wristSignature.materialType === 'plain'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, materialType: 'plain' } }))}
+                            >
+                              Plain
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.wristSignature.materialType === 'metallic'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, materialType: 'metallic' } }))}
+                            >
+                              Metallic
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.wristSignature.materialType === 'matte'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, materialType: 'matte' } }))}
+                            >
+                              Matte
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.wristSignature.materialType === 'fluorescent'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, materialType: 'fluorescent' } }))}
+                            >
+                              Fluorescent
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Color Selection */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Color</label>
+                          <div className="grid grid-cols-6 gap-1">
+                            {['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffa500', '#800080', '#008000', '#800000'].map((color) => (
+                              <button
+                                key={color}
+                                className={`w-7 h-7 border-2 rounded-md transition-all ${customization.wristSignature.color === color
+                                    ? 'ring-2 ring-blue-500 scale-110'
+                                    : resolvedTheme === 'dark' ? 'border-gray-600 hover:scale-105' : 'border-gray-300 hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, color: color } }))}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Move Controls */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Move</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, position: { ...prev.wristSignature.position, y: prev.wristSignature.position.y + 0.1 } } }))}
+                            >
+                              ↑
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, position: { ...prev.wristSignature.position, x: prev.wristSignature.position.x - 0.1 } } }))}
+                            >
+                              ←
+                            </button>
+                            <div className={`p-2 rounded border text-xs text-center ${resolvedTheme === 'dark' ? 'bg-gray-700 text-gray-300 border-gray-600' : 'bg-gray-50 text-gray-600 border-gray-300'}`}>Center</div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, position: { ...prev.wristSignature.position, x: prev.wristSignature.position.x + 0.1 } } }))}
+                            >
+                              →
+                            </button>
+                            <div></div>
+                            <button
+                              className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, position: { ...prev.wristSignature.position, y: prev.wristSignature.position.y - 0.1 } } }))}
+                            >
+                              ↓
+                            </button>
+                            <div></div>
+                          </div>
+                        </div>
+
+                        {/* Rotate and Scale Controls */}
+                        <div className="grid grid-cols-2 gap-4">
+                          {/* Rotate */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Rotate</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, rotation: prev.wristSignature.rotation - 15 } }))}
+                              >
+                                ↶
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.wristSignature.rotation}°
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, rotation: prev.wristSignature.rotation + 15 } }))}
+                              >
+                                ↷
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Scale */}
+                          <div>
+                            <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Scale</label>
+                            <div className="flex items-center space-x-2">
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, scale: Math.max(0.1, prev.wristSignature.scale - 0.1) } }))}
+                              >
+                                -
+                              </button>
+                              <span className={`text-sm min-w-[3rem] text-center ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                {customization.wristSignature.scale.toFixed(1)}x
+                              </span>
+                              <button
+                                className={`p-2 rounded border text-sm transition-colors ${resolvedTheme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'}`}
+                                onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, scale: Math.min(3, prev.wristSignature.scale + 0.1) } }))}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Overlay Type */}
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${resolvedTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Overlay Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.wristSignature.overlayType === 'printed'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, overlayType: 'printed' } }))}
+                            >
+                              Printed
+                            </button>
+                            <button
+                              className={`p-2 text-xs rounded border transition-colors ${customization.wristSignature.overlayType === 'embroidered'
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : resolvedTheme === 'dark'
+                                    ? 'bg-gray-700 text-gray-200 border-gray-600 hover:bg-gray-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              onClick={() => setCustomization(prev => ({ ...prev, wristSignature: { ...prev.wristSignature, overlayType: 'embroidered' } }))}
+                            >
+                              Embroidered
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <Switch
-                        checked={customization.wristSignatureEnabled || false}
-                        onCheckedChange={(checked) => {
-                          setCustomization((prev) => ({
-                            ...prev,
-                            wristSignatureEnabled: checked,
-                          }));
-                        }}
-                      />
-                    </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1416,14 +2565,14 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           </div>
         </div>
 
-                 {/* Center Column - 3D Model */}
-         <div className={`col-span-6 relative ${resolvedTheme === 'dark' ? 'bg-gray-900' : 'bg-white'}`}>
+        {/* Center Column - 3D Model */}
+        <div className={`col-span-6 relative ${resolvedTheme === 'dark' ? 'bg-gray-900' : 'bg-white'}`}>
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
-                <img 
-                  src="/spartacus-logo.png" 
-                  alt="Spartacus Boxing" 
+                <img
+                  src="/spartacus-logo.png"
+                  alt="Spartacus Boxing"
                   className="h-32 w-32 animate-pulse"
                 />
                 <p className="text-gray-700 font-medium">Loading 3D model...</p>
@@ -1492,9 +2641,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           </Canvas>
         </div>
 
-                 {/* Right Column - Actions & Pricing */}
-         <div className={`col-span-3 overflow-y-auto ${resolvedTheme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
-           <div className="p-6">
+        {/* Right Column - Actions & Pricing */}
+        <div className={`col-span-3 overflow-y-auto ${resolvedTheme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
+          <div className="p-6">
             {/* Screenshot Section - Only show when there are screenshots */}
             {screenshots.length > 0 && (
               <div className="mb-6">
@@ -1543,52 +2692,43 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
               Add to Cart / Review
             </Button>
 
-                         {/* Additional Info */}
-             <div className={`mt-6 p-4 rounded-lg ${resolvedTheme === 'dark' ? 'bg-blue-900/50 border border-blue-700' : 'bg-blue-50'}`}>
-               <h4 className={`font-semibold mb-2 ${resolvedTheme === 'dark' ? 'text-blue-300' : 'text-blue-800'}`}>Product Info</h4>
-               <ul className={`text-sm space-y-1 ${resolvedTheme === 'dark' ? 'text-blue-200' : 'text-blue-700'}`}>
-                 <li>• Premium leather construction</li>
-                 <li>• Customizable colors</li>
-                 <li>• Professional grade</li>
-                 <li>• Free shipping</li>
-               </ul>
-             </div>
 
-                         {/* Debug: Mesh List */}
-             <div className="mt-6">
-               <div className="flex items-center justify-between mb-3">
-                 <h3 className={`font-semibold text-sm ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Debug: Mesh List</h3>
-                 <Button
-                   size="sm"
-                   variant="outline"
-                   onClick={handleDownloadMeshList}
-                   disabled={debugMeshes.length === 0}
-                   className="text-xs"
-                 >
-                   <Download className="w-3 h-3 mr-1" />
-                   Download TXT
-                 </Button>
-               </div>
-               <div className={`max-h-32 overflow-y-auto space-y-1 p-3 rounded-lg ${resolvedTheme === 'dark' ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                 {debugMeshes.map((meshName, index) => (
-                   <div
-                     key={index}
-                     className={`text-xs font-mono px-2 py-1 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
-                       ? resolvedTheme === 'dark' 
-                         ? 'bg-yellow-600/20 border-yellow-500 shadow-md text-yellow-200'
-                         : 'bg-yellow-100 border-yellow-400 shadow-md text-gray-700'
-                       : resolvedTheme === 'dark'
-                         ? 'bg-gray-600 border-gray-500 hover:bg-gray-500 text-gray-300'
-                         : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-700'
-                       }`}
-                     onMouseEnter={() => setHoveredMesh(meshName)}
-                     onMouseLeave={() => setHoveredMesh(null)}
-                   >
-                     {meshName}
-                   </div>
-                 ))}
-               </div>
-             </div>
+
+            {/* Debug: Mesh List */}
+            <div className="mt-6">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className={`font-semibold text-sm ${resolvedTheme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>Debug: Mesh List</h3>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadMeshList}
+                  disabled={debugMeshes.length === 0}
+                  className="text-xs"
+                >
+                  <Download className="w-3 h-3 mr-1" />
+                  Download TXT
+                </Button>
+              </div>
+              <div className={`max-h-32 overflow-y-auto space-y-1 p-3 rounded-lg ${resolvedTheme === 'dark' ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                {debugMeshes.map((meshName, index) => (
+                  <div
+                    key={index}
+                    className={`text-xs font-mono px-2 py-1 rounded border cursor-pointer transition-all ${hoveredMesh === meshName
+                      ? resolvedTheme === 'dark'
+                        ? 'bg-yellow-600/20 border-yellow-500 shadow-md text-yellow-200'
+                        : 'bg-yellow-100 border-yellow-400 shadow-md text-gray-700'
+                      : resolvedTheme === 'dark'
+                        ? 'bg-gray-600 border-gray-500 hover:bg-gray-500 text-gray-300'
+                        : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-700'
+                      }`}
+                    onMouseEnter={() => setHoveredMesh(meshName)}
+                    onMouseLeave={() => setHoveredMesh(null)}
+                  >
+                    {meshName}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1600,9 +2740,9 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           {isLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
               <div className="flex flex-col items-center gap-3">
-                <img 
-                  src="/spartacus-logo.png" 
-                  alt="Spartacus Boxing" 
+                <img
+                  src="/spartacus-logo.png"
+                  alt="Spartacus Boxing"
                   className="h-32 w-32 animate-pulse"
                 />
                 <p className="text-gray-700 font-medium">Loading 3D model...</p>
@@ -1693,27 +2833,24 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
           <div className="flex">
             <button
               onClick={() => handleMobileTabToggle('customize')}
-              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${
-                mobileActiveTab === 'customize' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
-              }`}
+              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${mobileActiveTab === 'customize' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
+                }`}
             >
               <Palette className="w-5 h-5 mb-1" />
               <span className="text-xs font-medium">Customize</span>
             </button>
             <button
               onClick={() => handleMobileTabToggle('screenshots')}
-              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${
-                mobileActiveTab === 'screenshots' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
-              }`}
+              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${mobileActiveTab === 'screenshots' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
+                }`}
             >
               <Camera className="w-5 h-5 mb-1" />
               <span className="text-xs font-medium">Screenshots</span>
             </button>
             <button
               onClick={() => handleMobileTabToggle('pricing')}
-              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${
-                mobileActiveTab === 'pricing' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
-              }`}
+              className={`flex-1 flex flex-col items-center py-3 px-2 transition-colors ${mobileActiveTab === 'pricing' ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600'
+                }`}
             >
               <ShoppingCart className="w-5 h-5 mb-1" />
               <span className="text-xs font-medium">Pricing</span>
@@ -1725,11 +2862,11 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         {isMobileTabOpen && (
           <div className="fixed inset-0 z-40">
             {/* Backdrop */}
-            <div 
+            <div
               className="absolute inset-0 bg-black bg-opacity-50"
               onClick={closeMobileTab}
             />
-            
+
             {/* Bottom Sheet */}
             <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-hidden">
               {/* Handle */}
@@ -1787,36 +2924,36 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                         >
                           Fluorescent
                         </Button>
-                                             </div>
-                     </div>
+                      </div>
+                    </div>
 
                     {/* Color Selection */}
                     <div className="mb-6">
                       <h3 className="font-semibold text-gray-800 mb-3">Color Selection</h3>
                       <div className="space-y-4">
-                                                 {/* Primary Colors */}
-                         <div>
-                           <div className="grid grid-cols-6 gap-3">
-                                                         {currentColorPalette.primary.map((color, index) => (
-                               <button
-                                 key={`primary-${index}`}
-                                 className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all relative group ${getCurrentPartColor() === color
-                                   ? 'ring-2 ring-blue-500 scale-110'
-                                   : 'hover:scale-105'
-                                   }`}
-                                 style={{ backgroundColor: color }}
-                                 onClick={() => updateCurrentPartColor(color)}
-                                 title={COLOR_NAMES[color] || color}
-                               >
-                                 <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10">
-                                   {COLOR_NAMES[color] || color}
-                                 </div>
-                               </button>
-                             ))}
+                        {/* Primary Colors */}
+                        <div>
+                          <div className="grid grid-cols-6 gap-3">
+                            {currentColorPalette.primary.map((color, index) => (
+                              <button
+                                key={`primary-${index}`}
+                                className={`w-12 h-12 border-2 border-gray-300 rounded-lg transition-all relative group ${getCurrentPartColor() === color
+                                  ? 'ring-2 ring-blue-500 scale-110'
+                                  : 'hover:scale-105'
+                                  }`}
+                                style={{ backgroundColor: color }}
+                                onClick={() => updateCurrentPartColor(color)}
+                                title={COLOR_NAMES[color] || color}
+                              >
+                                <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10">
+                                  {COLOR_NAMES[color] || color}
+                                </div>
+                              </button>
+                            ))}
                           </div>
                         </div>
 
-                        
+
                       </div>
                     </div>
                   </div>
@@ -1876,15 +3013,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
                         Add to Cart / Review
                       </Button>
 
-                      <div className="p-4 bg-blue-50 rounded-lg">
-                        <h4 className="font-semibold text-blue-800 mb-2">Product Info</h4>
-                        <ul className="text-sm text-blue-700 space-y-1">
-                          <li>• Premium leather construction</li>
-                          <li>• Customizable colors</li>
-                          <li>• Professional grade</li>
-                          <li>• Free shipping</li>
-                        </ul>
-                      </div>
+
                     </div>
                   </div>
                 )}
@@ -1912,7 +3041,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
             </div>
 
             <div className="space-y-6">
-              {/* Select Color Section */}  
+              {/* Select Color Section */}
               <div>
                 <h3 className="font-semibold text-gray-800 mb-3 text-lg">Select Color</h3>
                 <div className="grid grid-cols-4 gap-3">
@@ -2063,7 +3192,7 @@ function CustomizerView({ preset, onBack }: { preset: string | undefined; onBack
         </div>
       </div>
     </div>
-          
+
   );
 }
 function Model({
@@ -2088,6 +3217,7 @@ function Model({
   const modelRef = useRef<THREE.Group>(null)
   const { camera } = useThree()
   const [materialUpdateProgress, setMaterialUpdateProgress] = useState(0)
+  const signatureMeshesRef = useRef<THREE.Group>(null)
 
   // Mapping for part names to mesh keywords
   const getPartMeshKeywords = (partName: string): string[] => {
@@ -2115,12 +3245,12 @@ function Model({
     const keywords = getPartMeshKeywords(selectedPart);
     const lowerMeshName = meshName.toLowerCase();
     const result = keywords.some(keyword => lowerMeshName.includes(keyword.toLowerCase()));
-    
+
     // Debug logging for palmback part
     if (selectedPart === 'palmback') {
       console.log(`Checking mesh: ${meshName}, keywords: ${keywords.join(', ')}, result: ${result}`)
     }
-    
+
     return result;
   };
 
@@ -2131,8 +3261,9 @@ function Model({
     ...customization,
     materialType: customization.materialType,
     selectedPart: selectedPart,
-    isMeshForSelectedPart: isMeshForSelectedPart
-  }), [customization, customization.materialType, selectedPart])
+    isMeshForSelectedPart: isMeshForSelectedPart,
+    customization: customization
+  }), [customization, customization.materialType, selectedPart, isMeshForSelectedPart])
 
   useEffect(() => {
     if (modelRef.current && scene) {
@@ -2161,89 +3292,179 @@ function Model({
   useEffect(() => {
     if (!scene) return
 
-    try {
-      const meshes: MeshInfo[] = []
+    // Debounce material updates to prevent continuous calls
+    const timeoutId = setTimeout(() => {
+      try {
+        const meshes: MeshInfo[] = []
 
-      // Collect mesh info first (lightweight operation)
-      scene.traverse((child: any) => {
-        if (child.isMesh) {
-          // Skip floor meshes
-          if (isFloorMesh(child.name)) {
-            child.visible = false
-            return
+        // Collect mesh info first (lightweight operation)
+        scene.traverse((child: THREE.Object3D) => {
+          if ((child as any).isMesh) {
+            const objectAsMesh = child as unknown as THREE.Mesh
+            // Skip floor meshes
+            if (isFloorMesh(child.name)) {
+              objectAsMesh.visible = false
+              return
+            }
+            // Skip signature overlays, but DO NOT change their visibility
+            if (child.name.startsWith('Signature_') || child.parent?.name === 'SignatureOverlays') {
+              return
+            }
+
+            meshes.push({
+              name: child.name || `Mesh_${meshes.length + 1}`,
+              type: (objectAsMesh.geometry as any)?.type || "Unknown",
+              vertices: (objectAsMesh.geometry as any)?.attributes?.position?.count || 0,
+              faces: (objectAsMesh.geometry as any)?.index
+                ? (objectAsMesh.geometry as any).index.count / 3
+                : (objectAsMesh.geometry as any)?.attributes?.position?.count / 3 || 0,
+              material: `${materialUpdates.materialType}_${(objectAsMesh.material as any)?.type}`,
+              visible: objectAsMesh.visible,
+              object: objectAsMesh,
+            })
           }
+        })
 
-          meshes.push({
-            name: child.name || `Mesh_${meshes.length + 1}`,
-            type: child.geometry.type || "Unknown",
-            vertices: child.geometry.attributes.position?.count || 0,
-            faces: child.geometry.index
-              ? child.geometry.index.count / 3
-              : child.geometry.attributes.position?.count / 3 || 0,
-            material: `${materialUpdates.materialType}_${child.material.type}`,
-            visible: child.visible,
-            object: child,
-          })
-        }
-      })
+        // Notify meshes loaded immediately
+        onMeshesLoaded(meshes)
 
-      // Notify meshes loaded immediately
-      onMeshesLoaded(meshes)
+        // Apply materials in batches with progress tracking
+        console.log('Applying material updates:', materialUpdates)
+        batchMaterialUpdates(
+          scene,
+          { ...materialUpdates, isMeshForSelectedPart },
+          (progress) => {
+            setMaterialUpdateProgress(progress)
+          }
+        )
 
-      // Apply materials in batches with progress tracking
-      console.log('Applying material updates:', materialUpdates)
-      batchMaterialUpdates(
-        scene,
-        { ...materialUpdates, isMeshForSelectedPart },
-        (progress) => {
-          setMaterialUpdateProgress(progress)
-        }
-      )
+      } catch (error) {
+        onError?.(error as Error)
+      }
+    }, 100) // 100ms debounce
 
-    } catch (error) {
-      onError?.(error as Error)
-    }
+    return () => clearTimeout(timeoutId)
   }, [scene, materialUpdates, onMeshesLoaded, onError])
+
+  // Real-time signature updates
+  useEffect(() => {
+    if (!scene) return
+
+    // Update signatures immediately when signature properties change
+    scene.traverse((child: THREE.Object3D) => {
+      if ((child as any).isMesh) {
+        const mesh = child as unknown as THREE.Mesh
+        const meshName = mesh.name.toLowerCase()
+
+        // Update existing signatures with new properties
+        if (mesh.userData.signatureEnabled) {
+          const signatureType = mesh.userData.signatureType
+          
+          if (signatureType === 'palmback' && materialUpdates.palmbackSignatureEnabled) {
+            const signatureTexture = createUVSignatureTexture(
+              materialUpdates.customization.palmbackSignature.text,
+              materialUpdates.customization.palmbackSignature.font,
+              materialUpdates.customization.palmbackSignature.color,
+              materialUpdates.customization.palmbackSignature.overlayType
+            )
+            applySignatureToMesh(mesh, signatureTexture, 'palmback', materialUpdates.customization, true)
+          } else if (signatureType === 'palm' && materialUpdates.palmSignatureEnabled) {
+            const signatureTexture = createUVSignatureTexture(
+              materialUpdates.customization.palmSignature.text,
+              materialUpdates.customization.palmSignature.font,
+              materialUpdates.customization.palmSignature.color,
+              materialUpdates.customization.palmSignature.overlayType
+            )
+            applySignatureToMesh(mesh, signatureTexture, 'palm', materialUpdates.customization, true)
+          } else if (signatureType === 'thumb' && materialUpdates.thumbSignatureEnabled) {
+            const signatureTexture = createUVSignatureTexture(
+              materialUpdates.customization.thumbSignature.text,
+              materialUpdates.customization.thumbSignature.font,
+              materialUpdates.customization.thumbSignature.color,
+              materialUpdates.customization.thumbSignature.overlayType
+            )
+            applySignatureToMesh(mesh, signatureTexture, 'thumb', materialUpdates.customization, true)
+          } else if (signatureType === 'wrist' && materialUpdates.wristSignatureEnabled) {
+            const signatureTexture = createUVSignatureTexture(
+              materialUpdates.customization.wristSignature.text,
+              materialUpdates.customization.wristSignature.font,
+              materialUpdates.customization.wristSignature.color,
+              materialUpdates.customization.wristSignature.overlayType
+            )
+            applySignatureToMesh(mesh, signatureTexture, 'wrist', materialUpdates.customization, true)
+          }
+        }
+      }
+    })
+  }, [
+    scene,
+    materialUpdates.customization.palmbackSignature,
+    materialUpdates.customization.palmSignature,
+    materialUpdates.customization.thumbSignature,
+    materialUpdates.customization.wristSignature,
+    materialUpdates.palmbackSignatureEnabled,
+    materialUpdates.palmSignatureEnabled,
+    materialUpdates.thumbSignatureEnabled,
+    materialUpdates.wristSignatureEnabled
+  ])
 
   // Handle mesh highlighting on hover
   useEffect(() => {
     if (!scene) return
 
-    scene.traverse((child: any) => {
-      if (child.isMesh) {
-        // Skip floor meshes
+    scene.traverse((child: THREE.Object3D) => {
+      if ((child as any).isMesh) {
+        const objectAsMesh = child as unknown as THREE.Mesh
+        // Skip floor meshes and signature overlays
         if (isFloorMesh(child.name)) {
+          return
+        }
+        if (child.name.startsWith('Signature_') || child.parent?.name === 'SignatureOverlays') {
           return
         }
 
         // Highlight the hovered mesh
         if (hoveredMesh && child.name === hoveredMesh) {
           // Store original material if not already stored
-          if (!child.userData.originalMaterial) {
-            child.userData.originalMaterial = child.material.clone()
+          if (!objectAsMesh.userData.originalMaterial) {
+            objectAsMesh.userData.originalMaterial = (objectAsMesh.material as THREE.Material).clone()
           }
 
           // Create highlight material
-          const highlightMaterial = child.material.clone()
+          const highlightMaterial = (objectAsMesh.material as THREE.Material).clone() as any
           highlightMaterial.emissive = new THREE.Color(0xffff00)
           highlightMaterial.emissiveIntensity = 0.3
-          child.material = highlightMaterial
+          objectAsMesh.material = highlightMaterial
         } else {
           // Restore original material
-          if (child.userData.originalMaterial) {
-            child.material = child.userData.originalMaterial
-            delete child.userData.originalMaterial
+          if (objectAsMesh.userData.originalMaterial) {
+            objectAsMesh.material = objectAsMesh.userData.originalMaterial
+            delete objectAsMesh.userData.originalMaterial
           }
         }
       }
     })
   }, [hoveredMesh, scene])
 
+  // Signatures are now applied directly to meshes via UV mapping in batchMaterialUpdates
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       // Cleanup material cache when component unmounts
       cleanupMaterialCache()
+      
+              // Cleanup signature overlays
+        if (signatureMeshesRef.current) {
+          signatureMeshesRef.current.children.forEach((child: THREE.Object3D) => {
+            if (child.material) {
+              child.material.dispose()
+            }
+            if (child.geometry) {
+              child.geometry.dispose()
+            }
+          })
+        }
     }
   }, [])
 

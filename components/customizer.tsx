@@ -484,7 +484,7 @@ function Model({
 }) {
   const { scene } = useGLTF(url)
   const originalMaterialsRef = useRef<Map<string, THREE.Material>>(new Map())
-  const modelRef = useRef<THREE.Group>()
+  const modelRef = useRef<THREE.Group>(null)
   const { camera } = useThree()
   const [selectedPosition, setSelectedPosition] = useState<string | null>(null)
   
@@ -550,7 +550,7 @@ function Model({
   useEffect(() => {
     const meshes: MeshInfo[] = []
 
-    scene.traverse((child: any) => {
+    scene.traverse((child: THREE.Object3D) => {
       if (child.isMesh) {
         if (!originalMaterialsRef.current.has(child.name)) {
           originalMaterialsRef.current.set(child.name, child.material.clone())
